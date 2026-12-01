@@ -45,31 +45,6 @@ const nextConfig: NextConfig = {
       { source: "/:locale/admin/cases/:id", destination: "/:locale/admin/work-center/:id", permanent: false },
       { source: "/:locale/admin/jobs", destination: "/:locale/admin/work-center", permanent: false },
       { source: "/:locale/admin/service-jobs/:id", destination: "/:locale/admin/work-center/:id", permanent: false },
-      // Temporary canonical host while siam-ez.com is unavailable.
-      {
-        source: "/",
-        has: [{ type: "host", value: "www.siam-ez.com" }],
-        destination: "https://siam-e-zweb-ng.vercel.app/",
-        permanent: false,
-      },
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "www.siam-ez.com" }],
-        destination: "https://siam-e-zweb-ng.vercel.app/:path*",
-        permanent: false,
-      },
-      {
-        source: "/",
-        has: [{ type: "host", value: "siam-ez.com" }],
-        destination: "https://siam-e-zweb-ng.vercel.app/",
-        permanent: false,
-      },
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "siam-ez.com" }],
-        destination: "https://siam-e-zweb-ng.vercel.app/:path*",
-        permanent: false,
-      },
     ];
   },
   async headers() {

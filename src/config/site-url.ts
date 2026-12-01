@@ -1,25 +1,23 @@
 /**
  * Canonical public origin for SiamEZ.
  *
- * Temporary production host while siam-ez.com is unavailable:
- *   https://siam-e-zweb-ng.vercel.app
+ * Production: https://siam-ez.com
  * Preview: the current Vercel deployment URL
  * Development: http://localhost:3000
  *
  * Prefer NEXT_PUBLIC_SITE_URL when set. Do not scatter production hosts
  * through the app — import from here instead.
  *
- * When siam-ez.com DNS is restored and points at this Vercel project, flip
- * PRODUCTION_SITE_* back to the custom domain and set
- * CANONICAL_ALIAS_REDIRECT=true so vercel.app aliases 308 onto it.
+ * www and the production vercel.app aliases 308 onto siam-ez.com for public
+ * pages. API, webhook, and cron paths stay on the host that received them.
  */
 
-export const PRODUCTION_SITE_HOST = "siam-e-zweb-ng.vercel.app";
-export const PRODUCTION_SITE_ORIGIN = "https://siam-e-zweb-ng.vercel.app";
+export const PRODUCTION_SITE_HOST = "siam-ez.com";
+export const PRODUCTION_SITE_ORIGIN = "https://siam-ez.com";
 
-/** Custom domain (temporarily offline as the public origin). */
 export const CUSTOM_SITE_HOST = "siam-ez.com";
 export const WWW_SITE_HOST = "www.siam-ez.com";
+export const VERCEL_PRODUCTION_HOST = "siam-e-zweb-ng.vercel.app";
 export const LOCAL_SITE_ORIGIN = "http://localhost:3000";
 
 /**
@@ -27,8 +25,8 @@ export const LOCAL_SITE_ORIGIN = "http://localhost:3000";
  * when they still reach this Vercel project.
  */
 export const SECONDARY_PRODUCTION_HOSTS = [
-  CUSTOM_SITE_HOST,
   WWW_SITE_HOST,
+  VERCEL_PRODUCTION_HOST,
   "siam-e-zweb-ng-toyukos-projects.vercel.app",
 ] as const;
 

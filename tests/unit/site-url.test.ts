@@ -10,7 +10,7 @@ describe("resolvePublicSiteUrl", () => {
   it("uses NEXT_PUBLIC_SITE_URL when set", () => {
     expect(
       resolvePublicSiteUrl({
-        NEXT_PUBLIC_SITE_URL: "https://siam-e-zweb-ng.vercel.app/",
+        NEXT_PUBLIC_SITE_URL: "https://siam-ez.com/",
       })
     ).toBe(PRODUCTION_SITE_ORIGIN);
   });
@@ -43,25 +43,28 @@ describe("resolvePublicSiteUrl", () => {
 });
 
 describe("getCanonicalHostRedirect", () => {
-  it("redirects www to the temporary vercel.app host and preserves path + query", () => {
+  it("redirects www to the apex domain and preserves path + query", () => {
     expect(
       getCanonicalHostRedirect("www.siam-ez.com", "/en/services", "?utm=ads")
-    ).toBe("https://siam-e-zweb-ng.vercel.app/en/services?utm=ads");
+    ).toBe("https://siam-ez.com/en/services?utm=ads");
   });
 
-  it("redirects the custom domain onto the temporary vercel.app host", () => {
+  it("redirects the production vercel.app host onto the custom domain", () => {
     expect(
-      getCanonicalHostRedirect("siam-ez.com", "/en/services/driver-license")
-    ).toBe("https://siam-e-zweb-ng.vercel.app/en/services/driver-license");
+      getCanonicalHostRedirect(
+        "siam-e-zweb-ng.vercel.app",
+        "/en/services/driver-license"
+      )
+    ).toBe("https://siam-ez.com/en/services/driver-license");
   });
 
-  it("redirects the team production alias onto the canonical vercel.app host", () => {
+  it("redirects the team production alias onto the custom domain", () => {
     expect(
       getCanonicalHostRedirect(
         "siam-e-zweb-ng-toyukos-projects.vercel.app",
         "/th/contact"
       )
-    ).toBe("https://siam-e-zweb-ng.vercel.app/th/contact");
+    ).toBe("https://siam-ez.com/th/contact");
   });
 
   it("does not redirect preview deployments", () => {
@@ -86,8 +89,6 @@ describe("getCanonicalHostRedirect", () => {
   });
 
   it("does not redirect the canonical production host", () => {
-    expect(
-      getCanonicalHostRedirect("siam-e-zweb-ng.vercel.app", "/en")
-    ).toBeNull();
+    expect(getCanonicalHostRedirect("siam-ez.com", "/en")).toBeNull();
   });
 });
