@@ -2,40 +2,53 @@ import { Prisma, type CaseStatus } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 import { paymentStanding, caseServiceName, parseDocumentsRequired } from "@/lib/jobs/intake";
+import { listAssignablePeople } from "@/data-access/job-intake";
+import { logAdminTiming } from "@/lib/admin/perf";
 import {
   deriveWorkActions,
   isWorkCenterTab,
+  normalizePageSize,
+  workCenterSearchOr,
   workCenterTabWhere,
   type WorkActionHint,
+  type WorkCenterPageSize,
   type WorkCenterTab,
 } from "@/lib/admin/work-center";
 
-const listInclude = {
+const listSelect = {
+  id: true,
+  caseNumber: true,
+  status: true,
+  guestName: true,
+  guestEmail: true,
+  guestPhone: true,
+  otherServiceName: true,
+  documentsRequired: true,
+  dealValue: true,
+  updatedAt: true,
+  createdAt: true,
+  scheduledAt: true,
   user: { select: { id: true, name: true, email: true, phone: true } },
   service: { select: { id: true, name: true } },
-  salesPerson: { select: { id: true, name: true, email: true } },
   staffAssignments: {
-    take: 3,
+    take: 1,
     orderBy: { assignedAt: "asc" as const },
-    include: { user: { select: { id: true, name: true, email: true } } },
+    select: { user: { select: { id: true, name: true, email: true } } },
   },
   invoices: {
     take: 1,
     orderBy: { createdAt: "desc" as const },
     select: {
-      id: true,
       amount: true,
-      depositAmount: true,
-      status: true,
       payments: {
         where: { status: "approved" as const },
-        select: { amount: true, status: true },
+        select: { amount: true },
       },
     },
   },
-} satisfies Prisma.CaseInclude;
+} satisfies Prisma.CaseSelect;
 
-type ListRow = Prisma.CaseGetPayload<{ include: typeof listInclude }>;
+type ListRow = Prisma.CaseGetPayload<{ select: typeof listSelect }>;
 
 export type WorkCenterItem = {
   id: string;
@@ -103,7 +116,6 @@ function buildWhere(filters: {
   search?: string;
   staffId?: string;
   serviceId?: string;
-  paymentStatus?: "unpaid" | "partial" | "paid" | "all";
   source?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -132,31 +144,47 @@ function buildWhere(filters: {
     parts.push({ createdAt });
   }
 
-  const q = filters.search?.trim();
-  if (q) {
-    parts.push({
-      OR: [
-        { caseNumber: { contains: q, mode: "insensitive" } },
-        { id: q },
-        { guestName: { contains: q, mode: "insensitive" } },
-        { guestEmail: { contains: q, mode: "insensitive" } },
-        { guestPhone: { contains: q, mode: "insensitive" } },
-        { otherServiceName: { contains: q, mode: "insensitive" } },
-        { user: { name: { contains: q, mode: "insensitive" } } },
-        { user: { email: { contains: q, mode: "insensitive" } } },
-        { user: { phone: { contains: q, mode: "insensitive" } } },
-      ],
-    });
-  }
-
-  if (filters.paymentStatus === "unpaid") {
-    parts.push({ payments: { none: { status: "approved" } } });
-  }
+  const searchOr = workCenterSearchOr(filters.search ?? "");
+  if (searchOr.length) parts.push({ OR: searchOr });
 
   return parts.length === 1 ? parts[0]! : { AND: parts };
 }
 
-export async function listWorkCenter(filters: {
+/**
+ * Latest-invoice payment standing, matching the badge on each row.
+ * Parameterized. Used only when the payment filter is not "all".
+ */
+async function caseIdsWithPaymentStanding(standing: "unpaid" | "partial" | "paid") {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT c.id
+    FROM "Case" c
+    LEFT JOIN LATERAL (
+      SELECT i.id, i.amount
+      FROM invoices i
+      WHERE i.case_id = c.id
+      ORDER BY i.created_at DESC
+      LIMIT 1
+    ) inv ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT COALESCE(SUM(p.amount), 0) AS paid
+      FROM "Payment" p
+      WHERE inv.id IS NOT NULL
+        AND p.invoice_id = inv.id
+        AND p.status = 'approved'
+    ) pay ON TRUE
+    WHERE (
+      CASE
+        WHEN COALESCE(pay.paid, 0) <= 0 THEN 'unpaid'
+        WHEN COALESCE(inv.amount, c.deal_value, 0) > 0
+          AND COALESCE(pay.paid, 0) >= COALESCE(inv.amount, c.deal_value, 0) THEN 'paid'
+        ELSE 'partial'
+      END
+    ) = ${standing}
+  `;
+  return rows.map((row) => row.id);
+}
+
+async function queryWorkCenter(filters: {
   tab?: string;
   search?: string;
   staffId?: string;
@@ -169,67 +197,106 @@ export async function listWorkCenter(filters: {
   pageSize?: number;
   now?: Date;
 }) {
+  const started = Date.now();
   const now = filters.now ?? new Date();
   const tab: WorkCenterTab = isWorkCenterTab(filters.tab) ? filters.tab : "all";
   const page = Math.max(1, filters.page ?? 1);
-  const pageSize = Math.min(50, Math.max(10, filters.pageSize ?? 20));
+  const pageSize: WorkCenterPageSize = normalizePageSize(filters.pageSize);
+  const paymentStatus = filters.paymentStatus ?? "all";
   const where = buildWhere({
     tab,
     search: filters.search,
     staffId: filters.staffId,
     serviceId: filters.serviceId,
-    paymentStatus: filters.paymentStatus ?? "all",
     source: filters.source,
     dateFrom: filters.dateFrom,
     dateTo: filters.dateTo,
     now,
   });
 
-  const needsPaymentScan =
-    filters.paymentStatus === "partial" || filters.paymentStatus === "paid";
-
-  const orderBy: Prisma.CaseOrderByWithRelationInput[] = [
-    { updatedAt: "desc" },
-  ];
-
-  if (needsPaymentScan) {
-    const rows = await prisma.case.findMany({
-      where,
-      include: listInclude,
-      orderBy,
-      take: 400,
-    });
-    let items = rows.map((row) => toWorkItem(row, now));
-    items = items.filter((item) => item.paymentStatus === filters.paymentStatus);
-    const total = items.length;
-    const paged = items.slice((page - 1) * pageSize, page * pageSize);
-    return {
-      items: paged,
-      total,
-      page,
-      totalPages: Math.max(1, Math.ceil(total / pageSize)),
-      tab,
-    };
+  let narrowed: Prisma.CaseWhereInput = where;
+  if (paymentStatus === "paid" || paymentStatus === "partial" || paymentStatus === "unpaid") {
+    const ids = await caseIdsWithPaymentStanding(paymentStatus);
+    if (ids.length === 0) {
+      logAdminTiming("work-center.list", started, { total: 0, page, pageSize, payment: paymentStatus });
+      return { items: [], total: 0, page, pageSize, totalPages: 1, tab };
+    }
+    narrowed = { AND: [where, { id: { in: ids } }] };
   }
+
+  const orderBy: Prisma.CaseOrderByWithRelationInput[] = [{ updatedAt: "desc" }];
 
   const [rows, total] = await Promise.all([
     prisma.case.findMany({
-      where,
-      include: listInclude,
+      where: narrowed,
+      select: listSelect,
       orderBy,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.case.count({ where }),
+    prisma.case.count({ where: narrowed }),
   ]);
 
-  return {
+  const result = {
     items: rows.map((row) => toWorkItem(row, now)),
     total,
     page,
+    pageSize,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
     tab,
   };
+  logAdminTiming("work-center.list", started, {
+    total,
+    page,
+    pageSize,
+    payment: paymentStatus,
+  });
+  return result;
+}
+
+const cachedWorkList = unstable_cache(
+  async (key: string) => queryWorkCenter(JSON.parse(key) as Parameters<typeof queryWorkCenter>[0]),
+  ["admin-work-center-list-v1"],
+  { revalidate: 15, tags: ["admin-work-center"] }
+);
+
+export async function listWorkCenter(filters: Parameters<typeof queryWorkCenter>[0]) {
+  // Explicit `now` is for deterministic callers; skip the shared cache.
+  if (filters.now) return queryWorkCenter(filters);
+  const key = JSON.stringify({
+    tab: filters.tab ?? "",
+    search: (filters.search ?? "").trim(),
+    staffId: filters.staffId ?? "",
+    serviceId: filters.serviceId ?? "",
+    paymentStatus: filters.paymentStatus ?? "all",
+    source: filters.source ?? "",
+    dateFrom: filters.dateFrom ?? "",
+    dateTo: filters.dateTo ?? "",
+    page: filters.page ?? 1,
+    pageSize: normalizePageSize(filters.pageSize),
+  });
+  return cachedWorkList(key);
+}
+
+const loadFilterOptions = unstable_cache(
+  async () => {
+    const [services, staff] = await Promise.all([
+      prisma.service.findMany({
+        where: { active: true },
+        select: { id: true, name: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+      listAssignablePeople(),
+    ]);
+    return { services, staff };
+  },
+  ["work-center-filter-options-v1"],
+  { revalidate: 60, tags: ["admin-work-center-options"] }
+);
+
+/** Service and staff dropdowns. Cached separately from the case list. */
+export function getWorkCenterFilterOptions() {
+  return loadFilterOptions();
 }
 
 /** Cheap operational counts for dashboard / Work Center header (no full scans). */

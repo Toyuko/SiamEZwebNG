@@ -951,39 +951,8 @@ export async function getCaseSelectOptions() {
 
 export async function getCaseById(id: string) {
   await ensureStaffAccess();
-  const userSelect = {
-    id: true,
-    name: true,
-    email: true,
-    phone: true,
-    role: true,
-  } as const;
-  return prisma.case.findUnique({
-    where: { id },
-    include: {
-      user: { select: userSelect },
-      service: true,
-      staffAssignments: { include: { user: { select: userSelect } } },
-      caseNotes: {
-        include: { user: { select: { id: true, name: true, email: true } } },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      },
-      documents: { orderBy: { createdAt: "desc" }, take: 100 },
-      payments: { orderBy: { createdAt: "desc" }, take: 50 },
-      invoices: {
-        include: { quote: true },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      },
-      quotes: { orderBy: { createdAt: "desc" }, take: 20 },
-      events: {
-        include: { staff: { select: { name: true } } },
-        orderBy: { start: "asc" },
-        take: 50,
-      },
-    },
-  });
+  const { getCachedCaseWorkspace } = await import("@/data-access/case-workspace");
+  return getCachedCaseWorkspace(id);
 }
 
 /** Analytics for /admin/reports — Prisma aggregates only. */
@@ -1056,23 +1025,32 @@ export async function getAdminReportMetrics() {
 
 export async function updateCase(id: string, data: Partial<{ status: CaseStatus; userId: string; guestName: string | null; guestEmail: string | null; guestPhone: string | null }>) {
   await ensureStaffAccess();
-  return prisma.case.update({ where: { id }, data });
+  const updated = await prisma.case.update({ where: { id }, data });
+  const { invalidateWorkCenter } = await import("@/lib/admin/invalidate-work-center");
+  invalidateWorkCenter(id);
+  return updated;
 }
 
 export async function assignStaff(caseId: string, userId: string, role: string = "support") {
   await ensureStaffAccess();
-  return prisma.staffAssignment.upsert({
+  const assignment = await prisma.staffAssignment.upsert({
     where: { caseId_userId: { caseId, userId } },
     create: { caseId, userId, role },
     update: { role },
   });
+  const { invalidateWorkCenter } = await import("@/lib/admin/invalidate-work-center");
+  invalidateWorkCenter(caseId);
+  return assignment;
 }
 
 export async function removeStaffAssignment(caseId: string, userId: string) {
   await ensureStaffAccess();
-  return prisma.staffAssignment.delete({
+  const removed = await prisma.staffAssignment.delete({
     where: { caseId_userId: { caseId, userId } },
   });
+  const { invalidateWorkCenter } = await import("@/lib/admin/invalidate-work-center");
+  invalidateWorkCenter(caseId);
+  return removed;
 }
 
 export async function addCaseNote(caseId: string, userId: string, content: string, isInternal = true) {
@@ -1397,7 +1375,12 @@ export async function markServiceJobPaid(
   try {
     await ensureStaffAccess();
     const { markCasePaidManually } = await import("@/lib/payments/manual");
-    return markCasePaidManually(caseId, options);
+    const result = await markCasePaidManually(caseId, options);
+    if (result.success) {
+      const { invalidateWorkCenter } = await import("@/lib/admin/invalidate-work-center");
+      invalidateWorkCenter(caseId);
+    }
+    return result;
   } catch (e) {
     console.error("markServiceJobPaid", e);
     return {

@@ -1,218 +1,322 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
-import { Search, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Loader2, Search, X } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import type { AdminSearchGroup } from "@/lib/admin/search";
+import { splitHighlight } from "@/lib/admin/highlight";
+import {
+  ADMIN_SEARCH_DEBOUNCE_MS,
+  ADMIN_SEARCH_MIN_CHARS,
+  normalizeAdminSearchQuery,
+} from "@/lib/admin/search-query";
+import { warmAdminHref } from "@/components/admin/work-center/CaseOpenLink";
+
+type CachedSearch = { at: number; groups: AdminSearchGroup[] };
+const clientCache = new Map<string, CachedSearch>();
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  const parts = splitHighlight(text, query);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.match ? (
+          <mark key={index} className="rounded-sm bg-siam-yellow/80 px-0.5 text-siam-navy">
+            {part.text}
+          </mark>
+        ) : (
+          <span key={index}>{part.text}</span>
+        )
+      )}
+    </>
+  );
+}
 
 export function AdminSearchPalette() {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [groups, setGroups] = useState<AdminSearchGroup[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
   const listId = useId();
   const router = useRouter();
 
-  const flatItems = groups.flatMap((g) => g.items);
+  const flatItems = groups.flatMap((group) => group.items);
+  const trimmed = normalizeAdminSearchQuery(query);
 
   const close = useCallback(() => {
     setOpen(false);
-    setQuery("");
-    setGroups([]);
-    setActiveIndex(0);
+    setMobileOpen(false);
   }, []);
+
+  const goTo = useCallback(
+    (href: string) => {
+      close();
+      setQuery("");
+      setGroups([]);
+      router.push(href);
+    },
+    [close, router]
+  );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen(true);
-      }
-      if (event.key === "Escape" && open) {
-        event.preventDefault();
-        close();
+        const narrow = window.matchMedia("(max-width: 767px)").matches;
+        setMobileOpen(narrow);
+        const desktop = inputRef.current;
+        if (desktop && desktop.offsetParent !== null) desktop.focus();
+        else mobileInputRef.current?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close, open]);
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
-    const t = window.setTimeout(() => inputRef.current?.focus(), 10);
-    return () => window.clearTimeout(t);
-  }, [open]);
+    if (!mobileOpen) return;
+    const timer = window.setTimeout(() => mobileInputRef.current?.focus(), 20);
+    return () => window.clearTimeout(timer);
+  }, [mobileOpen]);
 
   useEffect(() => {
-    if (!open) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    const q = query.trim();
-    if (q.length < 2) {
+    const onPointer = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener("mousedown", onPointer);
+    return () => document.removeEventListener("mousedown", onPointer);
+  }, [close]);
+
+  useEffect(() => {
+    abortRef.current?.abort();
+    if (trimmed.length < ADMIN_SEARCH_MIN_CHARS) {
       setGroups([]);
+      setLoading(false);
       return;
     }
 
-    debounceRef.current = setTimeout(() => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
-      const requestId = ++requestIdRef.current;
-      setLoading(true);
+    const key = trimmed.toLowerCase();
+    const cached = clientCache.get(key);
+    if (cached && Date.now() - cached.at < 15_000) {
+      setGroups(cached.groups);
+      setActiveIndex(0);
+    } else {
+      setGroups([]);
+    }
+
+    const requestId = ++requestIdRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setLoading(true);
+
+    const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const res = await fetch(`/api/admin/search?q=${encodeURIComponent(q)}`, {
+          const response = await fetch(`/api/admin/search?q=${encodeURIComponent(trimmed)}`, {
             signal: controller.signal,
+            cache: "no-store",
           });
-          if (!res.ok) return;
-          const data = (await res.json()) as { groups?: AdminSearchGroup[] };
+          if (!response.ok || requestId !== requestIdRef.current) return;
+          const data = (await response.json()) as { groups?: AdminSearchGroup[] };
+          const next = data.groups ?? [];
+          clientCache.set(key, { at: Date.now(), groups: next });
           if (requestId !== requestIdRef.current) return;
-          startTransition(() => {
-            setGroups(data.groups ?? []);
-            setActiveIndex(0);
-          });
+          setGroups(next);
+          setActiveIndex(0);
         } catch (error) {
-          if ((error as Error).name !== "AbortError") {
-            console.error(error);
+          if ((error as Error).name !== "AbortError" && requestId === requestIdRef.current) {
+            setGroups([]);
           }
         } finally {
           if (requestId === requestIdRef.current) setLoading(false);
         }
       })();
-    }, 220);
+    }, ADMIN_SEARCH_DEBOUNCE_MS);
 
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      window.clearTimeout(timer);
+      controller.abort();
     };
-  }, [open, query]);
+  }, [trimmed]);
 
-  const goTo = (href: string) => {
-    close();
-    router.push(href);
-  };
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setOpen(true);
+      setActiveIndex((index) => Math.min(index + 1, Math.max(flatItems.length - 1, 0)));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((index) => Math.max(index - 1, 0));
+    } else if (event.key === "Enter" && flatItems[activeIndex]) {
+      event.preventDefault();
+      goTo(flatItems[activeIndex].href);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    }
+  }
+
+  const dropdown =
+    open && trimmed.length >= ADMIN_SEARCH_MIN_CHARS ? (
+      <div
+        id={listId}
+        role="listbox"
+        className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-[min(24rem,60vh)] overflow-y-auto rounded-2xl border border-[#DCE6F5] bg-white p-1.5 shadow-card"
+      >
+        {loading ? (
+          <div className="absolute inset-x-3 top-0 h-0.5 overflow-hidden rounded-full bg-siam-surface">
+            <div className="h-full w-1/3 animate-pulse bg-siam-blue" />
+          </div>
+        ) : null}
+        {!loading && flatItems.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-siam-ink-muted">
+            No matches. Try a name, email, phone, case number, or invoice.
+          </p>
+        ) : null}
+        {groups.map((group) => (
+          <div key={group.id} className="mb-1">
+            <p className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-siam-ink-muted">
+              {group.label}
+            </p>
+            <ul>
+              {group.items.map((item) => {
+                const index = flatItems.findIndex((entry) => entry.href === item.href && entry.id === item.id);
+                const active = index === activeIndex;
+                return (
+                  <li key={`${group.id}-${item.id}`}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => {
+                        setActiveIndex(index);
+                        warmAdminHref(item.href, (href) => router.prefetch(href));
+                      }}
+                      onClick={() => goTo(item.href)}
+                      className={cn(
+                        "flex w-full flex-col rounded-xl px-2.5 py-2 text-left",
+                        active ? "bg-siam-blue text-white" : "hover:bg-siam-surface"
+                      )}
+                    >
+                      <span className="text-sm font-semibold">
+                        <Highlight text={item.title} query={trimmed} />
+                      </span>
+                      {item.subtitle ? (
+                        <span className={cn("text-xs", active ? "text-white/80" : "text-siam-ink-muted")}>
+                          <Highlight text={item.subtitle} query={trimmed} />
+                        </span>
+                      ) : null}
+                      {item.detail ? (
+                        <span className={cn("text-xs", active ? "text-white/75" : "text-siam-ink-muted")}>
+                          {item.detail}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    ) : open && trimmed.length > 0 && trimmed.length < ADMIN_SEARCH_MIN_CHARS ? (
+      <p className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 rounded-2xl border border-[#DCE6F5] bg-white px-3 py-3 text-sm text-siam-ink-muted shadow-card">
+        Type at least 2 characters.
+      </p>
+    ) : null;
+
+  const fieldClass =
+    "h-10 w-full rounded-full border border-[#DCE6F5] bg-siam-admin-bg pl-9 pr-16 text-sm text-siam-ink outline-none ring-siam-blue placeholder:text-siam-ink-muted focus:ring-2";
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="hidden min-w-0 flex-1 items-center gap-2 rounded-full border border-[#DCE6F5] bg-siam-admin-bg px-3 py-2 text-left text-sm text-siam-ink-muted transition-colors duration-premium hover:border-siam-blue/30 md:flex lg:max-w-md"
-        aria-label="Search admin"
-      >
-        <Search className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="truncate">Search cases, clients, invoices…</span>
-        <kbd className="ml-auto hidden shrink-0 rounded-md border border-[#DCE6F5] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-siam-ink-muted sm:inline">
-          ⌘K
-        </kbd>
-      </button>
+    <div ref={rootRef} className="relative min-w-0 w-full max-w-xl">
+      <div className="relative hidden md:block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-siam-ink-muted" />
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={onKeyDown}
+          placeholder="Search cases, clients, invoices…"
+          className={fieldClass}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-label="Search admin"
+          autoComplete="off"
+        />
+        <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin text-siam-blue" aria-hidden /> : null}
+          <kbd className="hidden rounded-md border border-[#DCE6F5] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-siam-ink-muted sm:inline">
+            ⌘K
+          </kbd>
+        </span>
+        {open && !mobileOpen ? dropdown : null}
+      </div>
 
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setMobileOpen((value) => !value);
+          setOpen(true);
+        }}
         className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#DCE6F5] text-siam-ink md:hidden"
         aria-label="Search admin"
+        aria-expanded={mobileOpen}
       >
         <Search className="h-4 w-4" />
       </button>
 
-      {open ? (
-        <div className="fixed inset-0 z-[60] flex items-start justify-center bg-siam-navy/40 p-4 pt-[12vh] backdrop-blur-[2px]">
-          <button type="button" className="absolute inset-0 cursor-default" aria-label="Close search" onClick={close} />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Admin search"
-            className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-[#DCE6F5] bg-white shadow-card"
-          >
-            <div className="flex items-center gap-2 border-b border-[#DCE6F5] px-4">
-              <Search className="h-4 w-4 text-siam-ink-muted" aria-hidden />
+      {mobileOpen ? (
+        <div className="fixed inset-x-3 top-16 z-50 md:hidden">
+          <div className="relative rounded-2xl border border-[#DCE6F5] bg-white p-2 shadow-card">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-siam-ink-muted" />
               <input
-                ref={inputRef}
+                ref={mobileInputRef}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search cases, clients, invoices, companies…"
-                className="h-12 w-full bg-transparent text-sm text-siam-ink outline-none placeholder:text-siam-ink-muted"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setOpen(true);
+                }}
+                onKeyDown={onKeyDown}
+                placeholder="Search cases, clients, invoices…"
+                className={fieldClass}
+                role="combobox"
+                aria-expanded={open}
                 aria-controls={listId}
                 aria-autocomplete="list"
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setActiveIndex((i) => Math.min(i + 1, Math.max(flatItems.length - 1, 0)));
-                  } else if (e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setActiveIndex((i) => Math.max(i - 1, 0));
-                  } else if (e.key === "Enter" && flatItems[activeIndex]) {
-                    e.preventDefault();
-                    goTo(flatItems[activeIndex].href);
-                  }
-                }}
+                aria-label="Search admin"
+                autoComplete="off"
               />
               <button
                 type="button"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-siam-ink-muted"
+                aria-label="Close search"
                 onClick={close}
-                className="rounded-lg p-1.5 text-siam-ink-muted hover:bg-siam-surface"
-                aria-label="Close"
               >
-                <X className="h-4 w-4" />
+                {loading ? <Loader2 className="h-4 w-4 animate-spin text-siam-blue" /> : <X className="h-4 w-4" />}
               </button>
             </div>
-
-            <div id={listId} className="max-h-[50vh] overflow-y-auto p-2">
-              {loading && query.trim().length >= 2 ? (
-                <p className="px-3 py-6 text-center text-sm text-siam-ink-muted">Searching…</p>
-              ) : null}
-              {!loading && query.trim().length >= 2 && flatItems.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-siam-ink-muted">No results found.</p>
-              ) : null}
-              {query.trim().length < 2 ? (
-                <p className="px-3 py-6 text-center text-sm text-siam-ink-muted">
-                  Type at least 2 characters to search.
-                </p>
-              ) : null}
-
-              {groups.map((group) => (
-                <div key={group.id} className="mb-2">
-                  <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-siam-ink-muted">
-                    {group.label}
-                  </p>
-                  <ul>
-                    {group.items.map((item) => {
-                      const index = flatItems.findIndex((f) => f.id === item.id && f.href === item.href);
-                      const active = index === activeIndex;
-                      return (
-                        <li key={`${group.id}-${item.id}`}>
-                          <button
-                            type="button"
-                            onClick={() => goTo(item.href)}
-                            onMouseEnter={() => setActiveIndex(index)}
-                            className={cn(
-                              "flex w-full flex-col rounded-xl px-3 py-2 text-left transition-colors",
-                              active ? "bg-siam-blue text-white" : "hover:bg-siam-surface"
-                            )}
-                          >
-                            <span className="text-sm font-semibold">{item.title}</span>
-                            {item.subtitle ? (
-                              <span className={cn("text-xs", active ? "text-white/80" : "text-siam-ink-muted")}>
-                                {item.subtitle}
-                              </span>
-                            ) : null}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            <div className="relative">{dropdown}</div>
           </div>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

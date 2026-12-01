@@ -11,35 +11,47 @@ import { CaseFinancialsPanel } from "@/components/admin/CaseFinancialsPanel";
  * then renders the client CaseFinancialsPanel.
  */
 export async function CaseFinancialsPanelServer({ caseId }: { caseId: string }) {
-  const [summary, transactions, staffUsers, assignments] = await Promise.all([
-    fetchCaseFinancialSummaryAction(caseId),
-    fetchCaseFinancialTransactionsAction(caseId),
-    getStaffUsersForFinanceAction(),
-    prisma.staffAssignment.findMany({
-      where: { caseId },
-      select: { userId: true },
-    }),
-  ]);
+  try {
+    const [summary, transactions, staffUsers, assignments] = await Promise.all([
+      fetchCaseFinancialSummaryAction(caseId),
+      fetchCaseFinancialTransactionsAction(caseId),
+      getStaffUsersForFinanceAction(),
+      prisma.staffAssignment.findMany({
+        where: { caseId },
+        select: { userId: true },
+      }),
+    ]);
 
-  if (!summary) {
+    if (!summary) {
+      return (
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Unable to load financial summary for this case.
+        </p>
+      );
+    }
+
+    return (
+      <CaseFinancialsPanel
+        caseId={caseId}
+        summary={summary}
+        transactions={transactions}
+        staffUsers={staffUsers.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+        }))}
+        assignedStaffIds={assignments.map((a) => a.userId)}
+      />
+    );
+  } catch (error) {
+    console.error(
+      "[case-financials]",
+      error instanceof Error ? error.message : "Failed to load financials"
+    );
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
-        Unable to load financial summary for this case.
+        Financials are unavailable for this case right now.
       </p>
     );
   }
-
-  return (
-    <CaseFinancialsPanel
-      caseId={caseId}
-      summary={summary}
-      transactions={transactions}
-      staffUsers={staffUsers.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-      }))}
-      assignedStaffIds={assignments.map((a) => a.userId)}
-    />
-  );
 }
