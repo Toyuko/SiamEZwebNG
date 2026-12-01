@@ -3,12 +3,16 @@ import { assertJobIntakeAccess } from "@/lib/jobs/intake";
 import { detectProvince, provinceStyle, suggestedProvince, THAI_PROVINCE_NAMES } from "@/lib/calendar/provinces";
 import {
   calendarRange,
+  calendarStatusMarker,
   calendarSummary,
+  dailyOpsSummary,
   datesInRange,
   eventCoversDate,
   eventMatchesFilters,
   filterCalendarJobs,
+  indexJobsByDate,
   isPaidCalendarJob,
+  jobsOnDateFromIndex,
   manualEventWindow,
   matchesProvince,
   movedManualEvent,
@@ -26,10 +30,16 @@ import {
   shiftCalendarSpan,
   schedulingWarnings,
   serializeProvinces,
+  staffWorkloadCounts,
   threeDayDates,
   toPublicSlot,
   type CalendarJobRecord,
 } from "@/lib/calendar/schedule";
+import {
+  calendarRangeCacheKey,
+  getCalendarRangeCache,
+  putCalendarRangeCache,
+} from "@/lib/calendar/client-cache";
 
 const baseJob = (overrides: Partial<CalendarJobRecord> = {}): CalendarJobRecord => ({
   caseId: "case-1",
@@ -64,9 +74,46 @@ describe("company calendar", () => {
     expect(provinceStyle("Bangkok").color).toBe("#93c5fd");
     expect(provinceStyle("Bangkok").color).not.toBe(provinceStyle("Chonburi").color);
     expect(provinceStyle("Phuket").color).not.toBe(provinceStyle("Rayong").color);
+    expect(provinceStyle("Surat Thani").color).toBe("#5eead4");
+    expect(provinceStyle("Prachuap Khiri Khan").color).toBe("#fca5a5");
     expect(provinceStyle("Krabi").color).not.toMatch(/90%\)/);
     expect(provinceStyle("Bangkok").textColor).not.toBe(provinceStyle("Bangkok").color);
     expect(provinceStyle(null).name).toBe("Province needed");
+  });
+
+  it("indexes jobs by date and summarises daily ops from real appointments", () => {
+    const jobs = [
+      baseJob({ caseId: "a", start: "2026-10-10T03:00:00.000Z", status: "confirmed" }),
+      baseJob({ caseId: "b", start: "2026-10-10T08:00:00.000Z", status: "completed", staffId: null, staffName: "TBD" }),
+      baseJob({ caseId: "c", start: "2026-10-10T04:00:00.000Z", status: "cancelled" }),
+      baseJob({ caseId: "d", start: "2026-10-11T03:00:00.000Z", status: "confirmed", staffId: "staff-cee", staffName: "Cee" }),
+    ];
+    const byDate = indexJobsByDate(jobs);
+    expect(jobsOnDateFromIndex(byDate, "2026-10-10")).toHaveLength(3);
+    expect(jobsOnDateFromIndex(byDate, "2026-10-12")).toEqual([]);
+    const summary = dailyOpsSummary(jobs, "2026-10-10", 5 * 60);
+    expect(summary.total).toBe(3);
+    expect(summary.completed).toBe(1);
+    expect(summary.cancelled).toBe(1);
+    expect(summary.unassigned).toBe(0);
+    expect(staffWorkloadCounts(jobs).get("staff-grace")).toBe(1);
+    expect(staffWorkloadCounts(jobs).get("staff-cee")).toBe(1);
+    expect(calendarStatusMarker("cancelled", false).badge).toBe("✕");
+    expect(calendarStatusMarker("confirmed", true).badge).toBe("?");
+  });
+
+  it("caches calendar ranges for instant navigation reuse", () => {
+    const key = calendarRangeCacheKey({ view: "week", anchor: "2026-10-10" });
+    putCalendarRangeCache(key, {
+      jobs: [baseJob()],
+      unscheduled: [],
+      events: [],
+      truncated: false,
+    });
+    expect(getCalendarRangeCache(key)?.jobs).toHaveLength(1);
+    expect(calendarRangeCacheKey({ view: "week", anchor: "2026-10-10", from: "2026-10-01", to: "2026-10-07" })).toBe(
+      "range:2026-10-01:2026-10-07"
+    );
   });
 
   it("suggests a province from the location and keeps a staff choice", () => {

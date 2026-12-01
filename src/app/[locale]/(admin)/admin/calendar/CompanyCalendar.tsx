@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { ChevronLeft, ChevronRight, Filter, Menu, Plus, Printer, RefreshCw, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Filter, Menu, PanelLeftClose, PanelLeftOpen, Plus, Printer, RefreshCw, Search, X } from "lucide-react";
 import { useRouter as useAppRouter } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { formatThb } from "@/lib/jobs/intake";
 import { detectProvince, provinceChipStyle, provinceOptions, provinceStyle } from "@/lib/calendar/provinces";
 import { bangkokDateInputValue, bangkokDateTime, bangkokTimeInputValue } from "@/lib/jobs/intake";
 import { canTransitionCaseStatus, CASE_STATUS_LABELS } from "@/lib/domain/case-status";
+import {
+  calendarRangeCacheKey,
+  getCalendarRangeCache,
+  putCalendarRangeCache,
+} from "@/lib/calendar/client-cache";
 import {
   CALENDAR_END_HOUR,
   CALENDAR_START_HOUR,
@@ -18,12 +23,15 @@ import {
   agendaDates,
   bangkokClockMinutes,
   calendarContext,
+  calendarStatusMarker,
   calendarSummary,
   datesInRange,
   eventCoversDate,
   eventMatchesFilters,
+  indexJobsByDate,
   jobMatchesFilters,
   jobsOnDate,
+  jobsOnDateFromIndex,
   manualEventWindow,
   monthGridDates,
   movedManualEvent,
@@ -37,6 +45,8 @@ import {
   serializeProvinces,
   shiftAnchor,
   shiftCalendarSpan,
+  staffWorkloadCounts,
+  summarizeDayJobs,
   threeDayDates,
   weekDates,
   type CalendarFilters,
@@ -59,8 +69,22 @@ import {
 } from "@/actions/company-calendar";
 
 type EventEditor =
-  | { mode: "create"; date: string; time: string }
+  | { mode: "create"; date: string; time: string; staffId?: string; province?: string }
   | { mode: "edit"; id: string };
+
+const SIDEBAR_COOKIE = "siamez-cal-sidebar";
+const MAX_VISIBLE_LANES = 3;
+
+function readSidebarOpen(): boolean {
+  if (typeof document === "undefined") return true;
+  const match = document.cookie.match(/(?:^|; )siamez-cal-sidebar=([^;]*)/);
+  if (!match) return true;
+  return match[1] !== "0";
+}
+
+function writeSidebarOpen(open: boolean) {
+  document.cookie = `${SIDEBAR_COOKIE}=${open ? "1" : "0"}; Path=/; Max-Age=31536000; SameSite=Lax`;
+}
 type StaffOption = { id: string; name: string | null; email: string };
 type ServiceOption = { id: string; name: string };
 type Health = { scheduled: number; linked: number; missing: number; duplicates: number; unscheduled: number } | null;
@@ -367,7 +391,12 @@ type DraftBlock =
   | { kind: "event"; id: string; start: number; end: number; event: ManualCalendarEvent };
 type PlacedBlock = DraftBlock & { lane: number; lanes: number };
 
-function placeColumn(jobs: CalendarJobRecord[], events: ManualCalendarEvent[], date: string): PlacedBlock[] {
+type ColumnLayout = {
+  placed: PlacedBlock[];
+  overflows: Array<{ start: number; end: number; items: DraftBlock[] }>;
+};
+
+function placeColumn(jobs: CalendarJobRecord[], events: ManualCalendarEvent[], date: string): ColumnLayout {
   const gridStart = CALENDAR_START_HOUR * 60;
   const gridEnd = (CALENDAR_END_HOUR + 1) * 60;
   const blocks: DraftBlock[] = [];
@@ -392,7 +421,7 @@ function placeColumn(jobs: CalendarJobRecord[], events: ManualCalendarEvent[], d
   }
   const sorted = [...blocks].sort((a, b) => a.start - b.start || a.end - b.end);
   const laneEnds: number[] = [];
-  const placed = sorted.map((block) => {
+  const placedRaw = sorted.map((block) => {
     let lane = laneEnds.findIndex((until) => until <= block.start);
     if (lane < 0) {
       lane = laneEnds.length;
@@ -402,8 +431,32 @@ function placeColumn(jobs: CalendarJobRecord[], events: ManualCalendarEvent[], d
     }
     return { ...block, lane };
   });
-  const lanes = Math.max(laneEnds.length, 1);
-  return placed.map((item) => ({ ...item, lanes }));
+  const totalLanes = Math.max(laneEnds.length, 1);
+  if (totalLanes <= MAX_VISIBLE_LANES) {
+    return {
+      placed: placedRaw.map((item) => ({ ...item, lanes: totalLanes })),
+      overflows: [],
+    };
+  }
+  const visibleLanes = MAX_VISIBLE_LANES - 1;
+  const placed: PlacedBlock[] = [];
+  const hidden: DraftBlock[] = [];
+  for (const item of placedRaw) {
+    if (item.lane < visibleLanes) placed.push({ ...item, lanes: MAX_VISIBLE_LANES });
+    else hidden.push(item);
+  }
+  const overflows: ColumnLayout["overflows"] = [];
+  for (const item of hidden) {
+    const cluster = overflows.find((group) => group.start < item.end && group.end > item.start);
+    if (cluster) {
+      cluster.items.push(item);
+      cluster.start = Math.min(cluster.start, item.start);
+      cluster.end = Math.max(cluster.end, item.end);
+    } else {
+      overflows.push({ start: item.start, end: item.end, items: [item] });
+    }
+  }
+  return { placed, overflows };
 }
 
 export function CompanyCalendar({
@@ -445,6 +498,7 @@ export function CompanyCalendar({
   const appRouter = useAppRouter();
   const [updatedLabel, setUpdatedLabel] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const scrolledToNow = useRef(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const pickedView = useRef(false);
   const goRef = useRef<(next: CalendarNav) => void>(() => {});
@@ -453,6 +507,7 @@ export function CompanyCalendar({
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [overflowList, setOverflowList] = useState<{ date: string; items: DraftBlock[] } | null>(null);
   const [move, setMove] = useState<{ caseId: string; date: string; time: string; timeTbd: boolean; label: string } | null>(null);
   const dragged = useRef(false);
   const [warnings, setWarnings] = useState<ScheduleWarning[] | null>(null);
@@ -463,6 +518,16 @@ export function CompanyCalendar({
   const [searchOpen, setSearchOpen] = useState(Boolean(loadedFilters.q));
   const [draftQ, setDraftQ] = useState(loadedFilters.q);
   const [printing, setPrinting] = useState(false);
+  const [paint, setPaint] = useState<{
+    key: string;
+    view: CalendarViewName;
+    anchor: string;
+    span: CalendarSpan | null;
+    jobs: CalendarJobRecord[];
+    unscheduled: CalendarJobRecord[];
+    events: ManualCalendarEvent[];
+    truncated: boolean;
+  } | null>(null);
   const serverBrowse = browseFrom(loadedFilters);
   const serverBrowseKey = browseKey(serverBrowse);
   const [browse, setBrowse] = useState(serverBrowse);
@@ -484,6 +549,15 @@ export function CompanyCalendar({
   const [pickerMonth, setPickerMonth] = useState(`${anchor.slice(0, 7)}-01`);
   const [miniMonth, setMiniMonth] = useState(`${anchor.slice(0, 7)}-01`);
 
+  const serverKey = calendarRangeCacheKey({ view, anchor, from: span?.from, to: span?.to });
+  const displayView = paint?.view ?? view;
+  const displayAnchor = paint?.anchor ?? anchor;
+  const displaySpan = paint ? paint.span : span;
+  const sourceJobs = paint?.jobs ?? loadedJobs;
+  const sourceUnscheduled = paint?.unscheduled ?? loadedUnscheduled;
+  const sourceEvents = paint?.events ?? loadedEvents;
+  const sourceTruncated = paint?.truncated ?? truncated;
+
   const filters = useMemo(
     () => ({
       ...loadedFilters,
@@ -496,10 +570,10 @@ export function CompanyCalendar({
   );
   const patchedAll = useMemo(() => {
     const byId = new Map<string, CalendarJobRecord>();
-    for (const job of loadedUnscheduled) byId.set(job.caseId, job);
-    for (const job of loadedJobs) byId.set(job.caseId, job);
+    for (const job of sourceUnscheduled) byId.set(job.caseId, job);
+    for (const job of sourceJobs) byId.set(job.caseId, job);
     return [...byId.values()].map((job) => applyJobPatch(job, patches[job.caseId]));
-  }, [loadedJobs, loadedUnscheduled, patches]);
+  }, [sourceJobs, sourceUnscheduled, patches]);
   const jobs = useMemo(
     () => patchedAll.filter((job) => job.start && jobMatchesFilters(job, filters)),
     [patchedAll, filters]
@@ -510,36 +584,58 @@ export function CompanyCalendar({
   );
   const mergedEvents = useMemo(() => {
     const byId = new Map<string, ManualCalendarEvent>();
-    for (const event of loadedEvents) byId.set(event.id, event);
+    for (const event of sourceEvents) byId.set(event.id, event);
     for (const [id, edit] of Object.entries(eventEdits)) {
       if (edit) byId.set(id, edit);
       else byId.delete(id);
     }
     return [...byId.values()];
-  }, [loadedEvents, eventEdits]);
+  }, [sourceEvents, eventEdits]);
   const events = useMemo(
     () => mergedEvents.filter((event) => eventMatchesFilters(event, filters)),
     [mergedEvents, filters]
   );
   const summary = useMemo(
-    () => calendarSummary(patchedAll.filter((job) => job.start)),
-    [patchedAll]
+    () => calendarSummary(jobs),
+    [jobs]
   );
+  const jobsByDate = useMemo(() => indexJobsByDate(jobs), [jobs]);
+  const staffCounts = useMemo(() => staffWorkloadCounts(jobs), [jobs]);
 
   const selected = useMemo(
     () => patchedAll.find((job) => job.caseId === selectedId) ?? null,
     [patchedAll, selectedId]
   );
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const week = weekDates(anchor);
-  const monthDates = monthGridDates(anchor);
-  const threeDays = threeDayDates(anchor);
-  const agenda = agendaDates(anchor);
-  const rangeDates = span ? datesInRange(span.from, span.to) : [];
+  const week = weekDates(displayAnchor);
+  const monthDates = monthGridDates(displayAnchor);
+  const threeDays = threeDayDates(displayAnchor);
+  const agenda = agendaDates(displayAnchor);
+  const rangeDates = displaySpan ? datesInRange(displaySpan.from, displaySpan.to) : [];
   const showingRange = rangeDates.length > 0;
-  const jobDates = useMemo(() => new Set(jobs.map(jobDate).filter(Boolean)), [jobs]);
+  const summaryDate = showingRange ? (displaySpan?.from ?? displayAnchor) : displayView === "day" || displayView === "agenda" ? displayAnchor : today;
+  const daySummary = useMemo(
+    () => summarizeDayJobs(jobsOnDateFromIndex(jobsByDate, summaryDate), nowMinutes),
+    [jobsByDate, summaryDate, nowMinutes]
+  );
+  const jobDates = useMemo(() => new Set(jobsByDate.keys()), [jobsByDate]);
   const mine = Boolean(currentUserId && staff.some((person) => person.id === currentUserId));
   const filtersActive = Boolean(filters.provinces.length || filters.staffId || filters.serviceId || (filters.status && filters.status !== "all") || filters.q);
+
+  useEffect(() => {
+    setSidebarOpen(readSidebarOpen());
+  }, []);
+
+  useEffect(() => {
+    putCalendarRangeCache(serverKey, {
+      jobs: loadedJobs,
+      unscheduled: loadedUnscheduled,
+      events: loadedEvents,
+      truncated,
+    });
+    setPaint((current) => (current && current.key !== serverKey ? current : null));
+    scrolledToNow.current = false;
+  }, [loadedJobs, loadedUnscheduled, loadedEvents, truncated, serverKey]);
 
   useEffect(() => {
     setUpdatedLabel(
@@ -547,7 +643,21 @@ export function CompanyCalendar({
         .format(new Date())
         .replace(/\u202f/g, " ")
     );
-  }, [loadedJobs, loadedEvents, anchor, view]);
+  }, [loadedJobs, loadedEvents, displayAnchor, displayView]);
+
+  useEffect(() => {
+    if (scrolledToNow.current || showingRange || (displayView !== "week" && displayView !== "day" && displayView !== "threeday")) return;
+    if (!week.includes(today) && displayView === "week") return;
+    if (displayView === "day" && displayAnchor !== today) return;
+    if (displayView === "threeday" && !threeDays.includes(today)) return;
+    const node = scroller.current;
+    if (!node) return;
+    const target = Math.max(0, ((nowMinutes - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX - 80);
+    requestAnimationFrame(() => {
+      node.scrollTo({ top: target, behavior: "auto" });
+      scrolledToNow.current = true;
+    });
+  }, [displayView, displayAnchor, week, threeDays, today, nowMinutes, showingRange]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMinutes(bangkokClockMinutes()), 60_000);
@@ -555,8 +665,8 @@ export function CompanyCalendar({
   }, []);
 
   useEffect(() => {
-    setMiniMonth(`${anchor.slice(0, 7)}-01`);
-  }, [anchor]);
+    setMiniMonth(`${displayAnchor.slice(0, 7)}-01`);
+  }, [displayAnchor]);
 
   useEffect(() => {
     setDraftQ(filters.q);
@@ -598,14 +708,14 @@ export function CompanyCalendar({
       let changed = false;
       const next: typeof current = {};
       for (const caseId of ids) {
-        const job = loadedJobs.find((item) => item.caseId === caseId) ?? loadedUnscheduled.find((item) => item.caseId === caseId);
+        const job = sourceJobs.find((item) => item.caseId === caseId) ?? sourceUnscheduled.find((item) => item.caseId === caseId);
         const kept = job ? patchStillNeeded(job, current[caseId]) : null;
         if (kept) next[caseId] = kept;
         if (!kept || kept !== current[caseId]) changed = true;
       }
       return changed ? next : current;
     });
-  }, [loadedJobs, loadedUnscheduled]);
+  }, [sourceJobs, sourceUnscheduled]);
 
   useEffect(() => {
     const context = calendarContext(window.innerWidth);
@@ -628,6 +738,7 @@ export function CompanyCalendar({
       const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
       if (event.key === "Escape") {
         setSelectedId(null);
+        setOverflowList(null);
         setWarnings(null);
         setMove(null);
         setPickerOpen(false);
@@ -642,10 +753,10 @@ export function CompanyCalendar({
         goRef.current({ date: today, clearRange: true });
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        goRef.current(stepRange(span, anchor, view, -1));
+        goRef.current(stepRange(displaySpan, displayAnchor, displayView, -1));
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        goRef.current(stepRange(span, anchor, view, 1));
+        goRef.current(stepRange(displaySpan, displayAnchor, displayView, 1));
       } else if (event.key === "d") goRef.current({ view: "day", clearRange: true });
       else if (event.key === "w") goRef.current({ view: "week", clearRange: true });
       else if (event.key === "m") goRef.current({ view: "month", clearRange: true });
@@ -653,17 +764,17 @@ export function CompanyCalendar({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [anchor, view, today, selectedId, move, warnings, span]);
+  }, [displayAnchor, displayView, today, selectedId, move, warnings, displaySpan]);
 
   function buildHref(next: CalendarNav) {
     const params = new URLSearchParams();
     const settingRange = Boolean(next.from && next.to);
     const clearingRange = Boolean(next.clearRange) || (next.date !== undefined && !settingRange);
-    const kept = !settingRange && !clearingRange ? span : null;
+    const kept = !settingRange && !clearingRange ? displaySpan : null;
     const nextFrom = settingRange ? next.from! : kept?.from;
     const nextTo = settingRange ? next.to! : kept?.to;
-    params.set("date", nextFrom ?? next.date ?? anchor);
-    params.set("view", next.view ?? view);
+    params.set("date", nextFrom ?? next.date ?? displayAnchor);
+    params.set("view", next.view ?? displayView);
     if (nextFrom && nextTo) {
       params.set("from", nextFrom);
       params.set("to", nextTo);
@@ -683,24 +794,54 @@ export function CompanyCalendar({
 
   function go(next: CalendarNav) {
     if (next.view) rememberCalendarView(next.view);
+    const settingRange = Boolean(next.from && next.to);
+    const clearingRange = Boolean(next.clearRange) || (next.date !== undefined && !settingRange);
+    const kept = !settingRange && !clearingRange ? displaySpan : null;
+    const nextFrom = settingRange ? next.from! : kept?.from;
+    const nextTo = settingRange ? next.to! : kept?.to;
+    const nextView = next.view ?? displayView;
+    const nextAnchor = nextFrom ?? next.date ?? displayAnchor;
+    const cacheKey = calendarRangeCacheKey({ view: nextView, anchor: nextAnchor, from: nextFrom, to: nextTo });
+    const cached = getCalendarRangeCache(cacheKey, { allowStale: true });
+    if (cached) {
+      setPaint({
+        key: cacheKey,
+        view: nextView,
+        anchor: nextAnchor,
+        span: nextFrom && nextTo ? { from: nextFrom, to: nextTo } : null,
+        jobs: cached.jobs,
+        unscheduled: cached.unscheduled,
+        events: cached.events,
+        truncated: cached.truncated,
+      });
+    }
     startNav(() => router.push(buildHref(next)));
   }
 
   function goToday() {
-    if (!span && anchor === today) {
-      scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+    if (!displaySpan && displayAnchor === today) {
+      const target = Math.max(0, ((nowMinutes - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX - 80);
+      scroller.current?.scrollTo({ top: target, behavior: "smooth" });
       return;
     }
     go({ date: today, clearRange: true });
   }
   goRef.current = go;
 
+  function toggleSidebar() {
+    setSidebarOpen((open) => {
+      const next = !open;
+      writeSidebarOpen(next);
+      return next;
+    });
+  }
+
   useEffect(() => {
-    const previous = stepRange(span, anchor, view, -1);
-    const following = stepRange(span, anchor, view, 1);
+    const previous = stepRange(displaySpan, displayAnchor, displayView, -1);
+    const following = stepRange(displaySpan, displayAnchor, displayView, 1);
     router.prefetch(buildHref(previous));
     router.prefetch(buildHref(following));
-  }, [anchor, view, span, filters.staffId, filters.serviceId, filters.status, filters.q, filters.provinces, router]);
+  }, [displayAnchor, displayView, displaySpan, filters.staffId, filters.serviceId, filters.status, filters.q, filters.provinces, router]);
 
   function writeBrowseUrl(next: BrowseFilters) {
     const params = new URLSearchParams(window.location.search);
@@ -911,67 +1052,83 @@ export function CompanyCalendar({
 
   function openAppointment(date: string, time: string) {
     setSelectedId(null);
-    setEventEditor({ mode: "create", date, time });
+    setEventEditor({
+      mode: "create",
+      date,
+      time,
+      staffId: filters.staffId && filters.staffId !== "tbd" ? filters.staffId : undefined,
+      province: filters.provinces.length === 1 && filters.provinces[0] ? filters.provinces[0] : undefined,
+    });
   }
 
   function openSearchResult(job: CalendarJobRecord) {
-    const date = jobDate(job) || anchor;
+    const date = jobDate(job) || displayAnchor;
     setSelectedId(job.caseId);
     setSearchOpen(false);
     setDraftQ("");
-    go({ date, q: "", view: view === "month" ? "day" : view });
+    go({ date, q: "", view: displayView === "month" ? "day" : displayView });
   }
 
-  const title = showingRange && span
-    ? weekRangeTitle(span.from, span.to)
-    : view === "month"
-      ? monthTitle(anchor)
-      : view === "week"
+  const title = showingRange && displaySpan
+    ? weekRangeTitle(displaySpan.from, displaySpan.to)
+    : displayView === "month"
+      ? monthTitle(displayAnchor)
+      : displayView === "week"
         ? weekRangeTitle(week[0], week[6])
-        : view === "threeday"
+        : displayView === "threeday"
           ? `${shortMonthDay(threeDays[0])} – ${shortMonthDay(threeDays[2])}`
-          : view === "agenda"
+          : displayView === "agenda"
             ? `${shortMonthDay(agenda[0])} – ${shortMonthDay(agenda[agenda.length - 1])}`
-            : dayHeading(anchor);
-  const compactTitle = showingRange && span
-    ? `${shortMonthDay(span.from)} – ${shortMonthDay(span.to)}`
-    : view === "month"
-      ? monthTitle(anchor)
-      : view === "week"
+            : dayHeading(displayAnchor);
+  const compactTitle = showingRange && displaySpan
+    ? `${shortMonthDay(displaySpan.from)} – ${shortMonthDay(displaySpan.to)}`
+    : displayView === "month"
+      ? monthTitle(displayAnchor)
+      : displayView === "week"
         ? `${shortMonthDay(week[0])} – ${Number(week[6].slice(-2))}`
-        : view === "day" || view === "agenda"
-          ? shortMonthDay(anchor)
+        : displayView === "day" || displayView === "agenda"
+          ? shortMonthDay(displayAnchor)
           : `${shortMonthDay(threeDays[0])} – ${Number(threeDays[2].slice(-2))}`;
 
-  const gridDays = view === "week" ? week : view === "threeday" ? threeDays : [anchor];
+  const gridDays = displayView === "week" ? week : displayView === "threeday" ? threeDays : [displayAnchor];
 
   return (
     <>
       <div className="print:hidden -mx-4 -my-4 flex h-[calc(100dvh-3.5rem)] flex-col bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 md:-mx-6 md:-my-6 dark:bg-gray-950 dark:text-gray-100">
         {navPending && <div className="h-0.5 shrink-0 animate-pulse bg-siam-blue" aria-hidden />}
-        <header className="flex shrink-0 flex-col gap-2 border-b border-gray-200 px-2 py-2 dark:border-gray-800 sm:px-3 lg:flex-row lg:items-center">
+        <header className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-gray-200 px-2 py-1.5 dark:border-gray-800 sm:gap-2 sm:px-3">
           <button
             type="button"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
-            aria-label="Calendar sidebar"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            aria-label={sidebarOpen ? "Collapse calendar sidebar" : "Expand calendar sidebar"}
+            aria-pressed={sidebarOpen}
             onClick={() => {
-              if (window.innerWidth >= 1024) setSidebarOpen((open) => !open);
+              if (window.innerWidth >= 1024) toggleSidebar();
               else setPanel("sidebar");
             }}
           >
-            <Menu className="h-5 w-5" />
+            {sidebarOpen ? <PanelLeftClose className="hidden h-5 w-5 lg:block" /> : <PanelLeftOpen className="hidden h-5 w-5 lg:block" />}
+            <Menu className="h-5 w-5 lg:hidden" />
           </button>
+          <div className="flex items-center gap-0.5 rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">
+            <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Previous" onClick={() => go(stepRange(displaySpan, displayAnchor, displayView, -1))}>
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              className={`h-9 rounded-md px-3 text-sm font-medium ${displayAnchor === today && !displaySpan ? "text-gray-400" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}
+              onClick={goToday}
+            >
+              Today
+            </button>
+            <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Next" onClick={() => go(stepRange(displaySpan, displayAnchor, displayView, 1))}>
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
           <button
             type="button"
-            className={`h-11 rounded-full border px-4 text-sm font-medium ${anchor === today ? "border-gray-200 text-gray-400 dark:border-gray-700" : "border-gray-300 hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-900"}`}
-            onClick={goToday}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
-            aria-label="Refresh"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            aria-label="Refresh calendar"
             onClick={() => {
               setUpdatedLabel(
                 new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", hour: "numeric", minute: "2-digit" })
@@ -981,22 +1138,16 @@ export function CompanyCalendar({
               appRouter.refresh();
             }}
           >
-            <RefreshCw className={`h-5 w-5 ${navPending ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${navPending ? "animate-spin" : ""}`} />
           </button>
-          <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Previous" onClick={() => go(stepRange(span, anchor, view, -1))}>
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Next" onClick={() => go(stepRange(span, anchor, view, 1))}>
-            <ChevronRight className="h-5 w-5" />
-          </button>
-          <div className="relative min-w-0">
+          <div className="relative min-w-0 flex-1 basis-40">
             <button
               type="button"
-              className="truncate px-1 text-left text-lg font-medium sm:text-xl"
+              className="w-full truncate px-1 text-left text-base font-semibold sm:text-lg"
               aria-expanded={pickerOpen}
               aria-label={`Set a date range, ${title}`}
               onClick={() => {
-                setPickerMonth(`${(span?.from ?? anchor).slice(0, 7)}-01`);
+                setPickerMonth(`${(displaySpan?.from ?? displayAnchor).slice(0, 7)}-01`);
                 setPickerOpen((open) => !open);
               }}
             >
@@ -1004,10 +1155,10 @@ export function CompanyCalendar({
               <span className="hidden lg:inline">{title}</span>
             </button>
             {pickerOpen && (
-              <div className="absolute left-0 top-11 z-30 w-80 rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-900">
+              <div className="absolute left-0 top-10 z-30 w-80 rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-900">
                 <DateRangePicker
-                  span={span}
-                  anchor={anchor}
+                  span={displaySpan}
+                  anchor={displayAnchor}
                   today={today}
                   jobDates={jobDates}
                   monthAnchor={pickerMonth}
@@ -1018,28 +1169,28 @@ export function CompanyCalendar({
                   }}
                   onClear={() => {
                     setPickerOpen(false);
-                    go({ date: anchor, clearRange: true });
+                    go({ date: displayAnchor, clearRange: true });
                   }}
                 />
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
             <div className="hidden rounded-lg bg-gray-100 p-0.5 lg:flex dark:bg-gray-900" role="tablist" aria-label="Calendar view">
               {DESKTOP_VIEWS.map((item) => (
                 <button
                   key={item}
                   type="button"
                   role="tab"
-                  aria-selected={view === item}
-                  className={`h-11 rounded-md px-3 text-sm ${view === item ? "bg-white font-semibold text-siam-blue shadow-sm dark:bg-gray-800" : "text-gray-600 dark:text-gray-300"}`}
+                  aria-selected={displayView === item}
+                  className={`h-9 rounded-md px-2.5 text-sm ${displayView === item ? "bg-white font-semibold text-siam-blue shadow-sm dark:bg-gray-800" : "text-gray-600 dark:text-gray-300"}`}
                   onClick={() => go({ view: item, clearRange: true })}
                 >
                   {viewLabel(item)}
                 </button>
               ))}
-              {view === "threeday" && (
-                <button type="button" role="tab" aria-selected className="h-11 rounded-md bg-white px-3 text-sm font-semibold text-siam-blue shadow-sm dark:bg-gray-800">
+              {displayView === "threeday" && (
+                <button type="button" role="tab" aria-selected className="h-9 rounded-md bg-white px-2.5 text-sm font-semibold text-siam-blue shadow-sm dark:bg-gray-800">
                   3-day
                 </button>
               )}
@@ -1047,8 +1198,8 @@ export function CompanyCalendar({
             <label className="lg:hidden">
               <span className="sr-only">Calendar view</span>
               <select
-                className="h-11 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-900"
-                value={view}
+                className="h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+                value={displayView}
                 aria-label="Calendar view"
                 onChange={(event) => go({ view: event.target.value as CalendarViewName, clearRange: true })}
               >
@@ -1059,7 +1210,7 @@ export function CompanyCalendar({
             </label>
             <button
               type="button"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 lg:hidden dark:hover:bg-gray-800"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-gray-100 lg:hidden dark:hover:bg-gray-800"
               aria-label="Filters"
               onClick={() => setPanel("filters")}
             >
@@ -1067,8 +1218,8 @@ export function CompanyCalendar({
             </button>
             <button
               type="button"
-              className={`inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 ${searchOpen ? "bg-gray-100 dark:bg-gray-800" : ""}`}
-              aria-label="Search jobs"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 ${searchOpen ? "bg-gray-100 dark:bg-gray-800" : ""}`}
+              aria-label="Search appointments"
               aria-expanded={searchOpen}
               onClick={() => setSearchOpen((open) => !open)}
             >
@@ -1076,29 +1227,40 @@ export function CompanyCalendar({
             </button>
             <button
               type="button"
-              className="hidden h-11 items-center gap-1 rounded-full bg-siam-blue px-3 text-sm font-semibold text-white lg:inline-flex"
-              onClick={() => openAppointment(anchor, "09:00")}
+              className="hidden h-10 items-center gap-1 rounded-lg bg-amber-400 px-3 text-sm font-semibold text-gray-900 hover:bg-amber-300 lg:inline-flex"
+              onClick={() => openAppointment(displayAnchor, "09:00")}
             >
               <Plus className="h-4 w-4" />
               Appointment
             </button>
-            <Link href={createHref(anchor, "09:00")} className="hidden h-11 items-center rounded-full border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 lg:inline-flex dark:border-gray-600 dark:hover:bg-gray-900">
+            <Link href={createHref(displayAnchor, "09:00")} className="hidden h-10 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 lg:inline-flex dark:border-gray-600 dark:hover:bg-gray-900">
               Job
             </Link>
-            <Link href="/staff-calendar" className="hidden h-11 items-center rounded-full px-3 text-sm font-medium text-siam-blue lg:inline-flex">
-              Staff calendar
+            <Link href="/staff-calendar" className="hidden h-10 items-center rounded-lg px-2.5 text-sm font-medium text-siam-blue lg:inline-flex">
+              Staff
             </Link>
             <button
               type="button"
-              className="hidden h-11 w-11 items-center justify-center rounded-full border border-gray-300 hover:bg-gray-50 lg:inline-flex dark:border-gray-600 dark:hover:bg-gray-900"
+              className="hidden h-10 w-10 items-center justify-center rounded-lg border border-gray-300 hover:bg-gray-50 lg:inline-flex dark:border-gray-600 dark:hover:bg-gray-900"
               aria-label="Print this view"
               onClick={() => window.print()}
             >
               <Printer className="h-4 w-4" />
             </button>
           </div>
-          {updatedLabel && <p className="px-1 text-xs text-gray-500 lg:hidden">Updated {updatedLabel}</p>}
         </header>
+
+        {daySummary.total > 0 && (
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-gray-800 dark:bg-slate-900/40" aria-label="Daily summary">
+            <span className="font-semibold text-gray-800 dark:text-gray-100">{shortMonthDay(summaryDate)} · {daySummary.total} total</span>
+            <span className="text-gray-600 dark:text-gray-300">Upcoming {daySummary.upcoming}</span>
+            <span className="text-gray-600 dark:text-gray-300">Done {daySummary.completed}</span>
+            {daySummary.unassigned > 0 && <span className="font-medium text-amber-700 dark:text-amber-300">Unassigned {daySummary.unassigned}</span>}
+            {daySummary.attention > 0 && <span className="font-medium text-siam-blue">Needs attention {daySummary.attention}</span>}
+            {daySummary.cancelled > 0 && <span className="text-gray-500">Cancelled {daySummary.cancelled}</span>}
+            {updatedLabel && <span className="ml-auto hidden text-gray-500 sm:inline">Updated {updatedLabel}</span>}
+          </div>
+        )}
 
         {rangeError && (
           <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100" role="alert">
@@ -1107,15 +1269,15 @@ export function CompanyCalendar({
         )}
         <div className="hidden shrink-0 flex-wrap items-center gap-2 border-b border-gray-200 px-3 py-2 lg:flex dark:border-gray-800">
           <DateRangePicker
-            span={span}
-            anchor={anchor}
+            span={displaySpan}
+            anchor={displayAnchor}
             today={today}
             jobDates={jobDates}
             monthAnchor={pickerMonth}
             showMonth={false}
             onMonth={setPickerMonth}
             onApply={(next) => go({ from: next.from, to: next.to, date: next.from })}
-            onClear={() => go({ date: anchor, clearRange: true })}
+            onClear={() => go({ date: displayAnchor, clearRange: true })}
           />
           <FilterSelect label="Assigned" value={filters.staffId} onChange={(staffId) => applyBrowse({ staffId })}>
             <option value="">Everyone</option>
@@ -1153,7 +1315,6 @@ export function CompanyCalendar({
               Clear filters
             </button>
           )}
-          {updatedLabel && <span className="ml-auto text-xs text-gray-500">Updated {updatedLabel}</span>}
         </div>
         {summary.provinces.length > 0 && (
           <div className="hidden shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 px-3 py-1.5 text-xs lg:flex dark:border-gray-800" aria-label="Province legend">
@@ -1185,8 +1346,8 @@ export function CompanyCalendar({
               autoFocus
               value={draftQ}
               onChange={(event) => setDraftQ(event.target.value)}
-              placeholder="Search jobs…"
-              aria-label="Search jobs"
+              placeholder="Search customer, work ID, phone, service, staff…"
+              aria-label="Search appointments"
               className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-gray-600 dark:bg-gray-900"
             />
             {draftQ.trim().length >= 2 && (
@@ -1198,12 +1359,12 @@ export function CompanyCalendar({
                       type="button"
                       className="flex w-full flex-col rounded-lg px-2 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
                       onClick={() => {
-                        const date = jobDate({ start: item.start } as CalendarJobRecord) || anchor;
+                        const date = jobDate({ start: item.start } as CalendarJobRecord) || displayAnchor;
                         setSelectedId(null);
                         setEventEditor({ mode: "edit", id: item.id });
                         setSearchOpen(false);
                         setDraftQ("");
-                        go({ date, q: "", view: view === "month" ? "day" : view });
+                        go({ date, q: "", view: displayView === "month" ? "day" : displayView });
                       }}
                     >
                       <span className="font-medium">{item.title}</span>
@@ -1235,18 +1396,19 @@ export function CompanyCalendar({
             {error}
           </p>
         )}
-        {truncated && <p className="px-3 py-2 text-sm text-amber-700 dark:text-amber-300">Showing the first matching jobs. Narrow the date or search.</p>}
+        {sourceTruncated && <p className="px-3 py-2 text-sm text-amber-700 dark:text-amber-300">Showing the first matching jobs. Narrow the date or search.</p>}
 
         <div className="flex min-h-0 flex-1">
-          {sidebarOpen && (
+          {sidebarOpen ? (
             <aside className="hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-gray-200 p-3 lg:flex dark:border-gray-800">
               <SidebarBody
                 miniMonth={miniMonth}
-                anchor={anchor}
+                anchor={displayAnchor}
                 today={today}
                 jobDates={jobDates}
                 staff={staff}
                 freelancers={freelancers}
+                staffCounts={staffCounts}
                 filters={filters}
                 summary={summary}
                 unscheduled={unscheduled}
@@ -1267,6 +1429,63 @@ export function CompanyCalendar({
                 onPrint={() => window.print()}
               />
             </aside>
+          ) : (
+            <aside className="hidden w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-gray-200 py-2 lg:flex dark:border-gray-800" aria-label="Compact staff filters">
+              <button
+                type="button"
+                title="All jobs"
+                aria-label="All jobs"
+                aria-pressed={!filters.staffId}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs font-semibold ${!filters.staffId ? "bg-siam-blue text-white" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}
+                onClick={() => applyBrowse({ staffId: "" })}
+              >
+                All
+              </button>
+              {mine && currentUserId && (
+                <button
+                  type="button"
+                  title="My jobs"
+                  aria-label="My jobs"
+                  aria-pressed={filters.staffId === currentUserId}
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs font-semibold ${filters.staffId === currentUserId ? "bg-siam-blue text-white" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}
+                  onClick={() => applyBrowse({ staffId: currentUserId })}
+                >
+                  Me
+                </button>
+              )}
+              <button
+                type="button"
+                title="Unassigned"
+                aria-label="Unassigned"
+                aria-pressed={filters.staffId === "tbd"}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold ${filters.staffId === "tbd" ? "bg-siam-blue text-white" : "bg-gray-200 dark:bg-gray-700"}`}
+                onClick={() => applyBrowse({ staffId: filters.staffId === "tbd" ? "" : "tbd" })}
+              >
+                ?
+              </button>
+              {staff.slice(0, 12).map((person) => {
+                const count = staffCounts.get(person.id) ?? 0;
+                const active = filters.staffId === person.id;
+                return (
+                  <button
+                    key={person.id}
+                    type="button"
+                    title={`${staffLabel(person)}${count ? ` (${count})` : ""}`}
+                    aria-label={`${staffLabel(person)}${count ? `, ${count} appointments` : ""}`}
+                    aria-pressed={active}
+                    className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-semibold ${active ? "bg-siam-blue text-white" : "bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600"}`}
+                    onClick={() => applyBrowse({ staffId: active ? "" : person.id })}
+                  >
+                    {staffLabel(person).slice(0, 1)}
+                    {count > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-0.5 text-[9px] font-bold text-gray-900">
+                        {count > 9 ? "9+" : count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </aside>
           )}
 
           <div
@@ -1277,7 +1496,7 @@ export function CompanyCalendar({
               touch.current = point ? { x: point.clientX, y: point.clientY } : null;
             }}
             onTouchEnd={(event) => {
-              if (!touch.current || (view === "month" && !showingRange)) return;
+              if (!touch.current || (displayView === "month" && !showingRange)) return;
               const point = event.changedTouches[0];
               if (!point) return;
               const dx = point.clientX - touch.current.x;
@@ -1285,17 +1504,17 @@ export function CompanyCalendar({
               if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy)) return;
               const direction = dx < 0 ? 1 : -1;
               if (showingRange) {
-                go(stepRange(span, anchor, view, direction));
+                go(stepRange(displaySpan, displayAnchor, displayView, direction));
                 return;
               }
-              const step = view === "week" || view === "threeday" ? "day" : view;
-              go({ date: shiftAnchor(anchor, step, direction) });
+              const step = displayView === "week" || displayView === "threeday" ? "day" : displayView;
+              go({ date: shiftAnchor(displayAnchor, step, direction) });
             }}
           >
             {showingRange && (
               <AgendaList
                 dates={rangeDates}
-                jobs={jobs}
+                jobsByDate={jobsByDate}
                 events={events}
                 today={today}
                 nowMinutes={nowMinutes}
@@ -1306,14 +1525,14 @@ export function CompanyCalendar({
                 }}
               />
             )}
-            {!showingRange && view === "month" && (
+            {!showingRange && displayView === "month" && (
               <MonthGrid
                 dates={monthDates}
-                monthKey={anchor.slice(0, 7)}
-                jobs={jobs}
+                monthKey={displayAnchor.slice(0, 7)}
+                jobsByDate={jobsByDate}
                 events={events}
                 today={today}
-                selected={anchor}
+                selected={displayAnchor}
                 onOpenDay={(date) => go({ view: "day", date })}
                 onOpenJob={setSelectedId}
                 onOpenEvent={(id) => {
@@ -1325,12 +1544,12 @@ export function CompanyCalendar({
                 dragged={dragged}
               />
             )}
-            {!showingRange && (view === "week" || view === "threeday") && (
+            {!showingRange && (displayView === "week" || displayView === "threeday") && (
               <>
-                <div className={view === "week" ? "hidden md:block" : "block"}>
+                <div className={displayView === "week" ? "hidden md:block" : "block"}>
                   <TimeGrid
                     days={gridDays}
-                    jobs={jobs}
+                    jobsByDate={jobsByDate}
                     events={events}
                     today={today}
                     nowMinutes={nowMinutes}
@@ -1339,19 +1558,20 @@ export function CompanyCalendar({
                       setSelectedId(null);
                       setEventEditor({ mode: "edit", id });
                     }}
+                    onOverflow={(date, items) => setOverflowList({ date, items })}
                     onDrop={handleDrop}
                     onAddAppointment={openAppointment}
                     dragged={dragged}
                   />
                 </div>
-                {view === "week" && (
+                {displayView === "week" && (
                   <div className="md:hidden">
-                    <DayStrip days={week} anchor={anchor} today={today} onPick={(date) => go({ date })} />
+                    <DayStrip days={week} anchor={displayAnchor} today={today} onPick={(date) => go({ date })} />
                     <DaySchedule
-                      date={anchor}
-                      jobs={jobsOnDate(jobs, anchor)}
-                      events={eventsOnDate(events, anchor)}
-                      today={anchor === today}
+                      date={displayAnchor}
+                      jobs={jobsOnDateFromIndex(jobsByDate, displayAnchor)}
+                      events={eventsOnDate(events, displayAnchor)}
+                      today={displayAnchor === today}
                       nowMinutes={nowMinutes}
                       onOpen={setSelectedId}
                       onOpenEvent={(id) => {
@@ -1366,12 +1586,12 @@ export function CompanyCalendar({
                 )}
               </>
             )}
-            {!showingRange && view === "day" && (
+            {!showingRange && displayView === "day" && (
               <DaySchedule
-                date={anchor}
-                jobs={jobsOnDate(jobs, anchor)}
-                events={eventsOnDate(events, anchor)}
-                today={anchor === today}
+                date={displayAnchor}
+                jobs={jobsOnDateFromIndex(jobsByDate, displayAnchor)}
+                events={eventsOnDate(events, displayAnchor)}
+                today={displayAnchor === today}
                 nowMinutes={nowMinutes}
                 onOpen={setSelectedId}
                 onOpenEvent={(id) => {
@@ -1384,10 +1604,10 @@ export function CompanyCalendar({
                 detailed
               />
             )}
-            {!showingRange && view === "agenda" && (
+            {!showingRange && displayView === "agenda" && (
               <AgendaList
                 dates={agenda}
-                jobs={jobs}
+                jobsByDate={jobsByDate}
                 events={events}
                 today={today}
                 nowMinutes={nowMinutes}
@@ -1405,7 +1625,7 @@ export function CompanyCalendar({
           type="button"
           className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-siam-blue text-white shadow-lg lg:hidden"
           aria-label="Add appointment"
-          onClick={() => openAppointment(anchor, "09:00")}
+          onClick={() => openAppointment(displayAnchor, "09:00")}
         >
           <Plus className="h-7 w-7" />
         </button>
@@ -1413,13 +1633,13 @@ export function CompanyCalendar({
 
       {printing && (
         <PrintableView
-          view={showingRange ? "agenda" : view}
+          view={showingRange ? "agenda" : displayView}
           title={title}
           jobs={jobs}
           events={events}
-          days={showingRange ? [] : view === "week" ? week : view === "threeday" ? threeDays : view === "day" ? [anchor] : []}
+          days={showingRange ? [] : displayView === "week" ? week : displayView === "threeday" ? threeDays : displayView === "day" ? [displayAnchor] : []}
           monthDates={monthDates}
-          monthKey={anchor.slice(0, 7)}
+          monthKey={displayAnchor.slice(0, 7)}
           agenda={showingRange ? rangeDates : agenda}
           today={today}
         />
@@ -1437,8 +1657,8 @@ export function CompanyCalendar({
             {panel === "filters" ? (
               <div className="space-y-3">
                 <DateRangePicker
-                  span={span}
-                  anchor={anchor}
+                  span={displaySpan}
+                  anchor={displayAnchor}
                   today={today}
                   jobDates={jobDates}
                   monthAnchor={pickerMonth}
@@ -1449,7 +1669,7 @@ export function CompanyCalendar({
                   }}
                   onClear={() => {
                     setPanel(null);
-                    go({ date: anchor, clearRange: true });
+                    go({ date: displayAnchor, clearRange: true });
                   }}
                 />
                 <FilterSelect label="Assigned" value={filters.staffId} onChange={(staffId) => applyBrowse({ staffId })}>
@@ -1493,11 +1713,12 @@ export function CompanyCalendar({
             ) : (
               <SidebarBody
                 miniMonth={miniMonth}
-                anchor={anchor}
+                anchor={displayAnchor}
                 today={today}
                 jobDates={jobDates}
                 staff={staff}
                 freelancers={freelancers}
+                staffCounts={staffCounts}
                 filters={filters}
                 summary={summary}
                 unscheduled={unscheduled}
@@ -1518,6 +1739,36 @@ export function CompanyCalendar({
                 onPrint={() => window.print()}
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {overflowList && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOverflowList(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="calendar-overflow-title" className="max-h-[80vh] w-full max-w-md overflow-auto rounded-t-2xl bg-white p-4 shadow-2xl dark:bg-gray-950 md:rounded-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <h2 id="calendar-overflow-title" className="text-lg font-semibold">{dayHeading(overflowList.date)} · overlapping</h2>
+              <button type="button" className="inline-flex h-10 w-10 items-center justify-center" aria-label="Close" onClick={() => setOverflowList(null)}>
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <ul className="mt-3 space-y-2">
+              {overflowList.items.map((item) => (
+                <li key={`${item.kind}-${item.id}`}>
+                  <button
+                    type="button"
+                    className="block w-full text-left"
+                    onClick={() => {
+                      setOverflowList(null);
+                      if (item.kind === "job") setSelectedId(item.job.caseId);
+                      else setEventEditor({ mode: "edit", id: item.event.id });
+                    }}
+                  >
+                    {item.kind === "job" ? <EventCard job={item.job} /> : <ManualEventCard event={item.event} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
@@ -1908,6 +2159,7 @@ function SidebarBody(props: {
   jobDates: Set<string>;
   staff: StaffOption[];
   freelancers: StaffOption[];
+  staffCounts: Map<string, number>;
   filters: CalendarFilters;
   summary: Summary;
   unscheduled: CalendarJobRecord[];
@@ -1955,6 +2207,9 @@ function SidebarBody(props: {
             onClick={() => props.onStaff(props.currentUserId!)}
           >
             My jobs
+            {props.staffCounts.get(props.currentUserId) ? (
+              <span className="ml-auto text-xs text-gray-500">{props.staffCounts.get(props.currentUserId)}</span>
+            ) : null}
           </button>
         )}
       </div>
@@ -1964,11 +2219,12 @@ function SidebarBody(props: {
           <li>
               <button type="button" className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${props.filters.staffId === "tbd" ? "bg-gray-100 font-semibold dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-900"}`} aria-pressed={props.filters.staffId === "tbd"} onClick={() => props.onStaff(props.filters.staffId === "tbd" ? "" : "tbd")}>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold dark:bg-gray-700">?</span>
-              TBD
+              <span className="flex-1">TBD</span>
+              {(props.staffCounts.get("tbd") ?? 0) > 0 && <span className="text-xs text-gray-500">{props.staffCounts.get("tbd")}</span>}
             </button>
           </li>
           {props.staff.map((person) => (
-            <PersonFilter key={person.id} person={person} active={props.filters.staffId === person.id} onStaff={props.onStaff} />
+            <PersonFilter key={person.id} person={person} active={props.filters.staffId === person.id} count={props.staffCounts.get(person.id) ?? 0} onStaff={props.onStaff} />
           ))}
         </ul>
       </div>
@@ -1977,7 +2233,7 @@ function SidebarBody(props: {
           <h2 className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Freelancers</h2>
           <ul className="mt-1 max-h-48 overflow-auto">
             {props.freelancers.map((person) => (
-              <PersonFilter key={person.id} person={person} active={props.filters.staffId === person.id} onStaff={props.onStaff} />
+              <PersonFilter key={person.id} person={person} active={props.filters.staffId === person.id} count={props.staffCounts.get(person.id) ?? 0} onStaff={props.onStaff} />
             ))}
           </ul>
         </div>
@@ -2116,12 +2372,15 @@ function ManualEventCard({ event, dense = false }: { event: ManualCalendarEvent;
 function PersonFilter({
   person,
   active,
+  count = 0,
   onStaff,
 }: {
   person: StaffOption;
   active: boolean;
+  count?: number;
   onStaff: (staffId: string) => void;
 }) {
+  const overloaded = count >= 6;
   return (
     <li>
       <button
@@ -2130,8 +2389,13 @@ function PersonFilter({
         aria-pressed={active}
         onClick={() => onStaff(active ? "" : person.id)}
       >
-        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold dark:bg-gray-700">{staffLabel(person).slice(0, 1)}</span>
-        <span className="truncate">{staffLabel(person)}</span>
+        <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold ${overloaded ? "bg-amber-200 text-amber-950" : "bg-gray-200 dark:bg-gray-700"}`}>{staffLabel(person).slice(0, 1)}</span>
+        <span className="min-w-0 flex-1 truncate">{staffLabel(person)}</span>
+        {count > 0 && (
+          <span className={`text-xs tabular-nums ${overloaded ? "font-semibold text-amber-700" : "text-gray-500"}`} aria-label={`${count} appointments`}>
+            {count}
+          </span>
+        )}
       </button>
     </li>
   );
@@ -2191,12 +2455,12 @@ function EventDialog({
   const [finishTime, setFinishTime] = useState(createdEnd?.time ?? (event && !event.allDay ? bangkokTimeInputValue(new Date(event.end)) : "10:00"));
   const [type, setType] = useState(event?.type ?? "appointment");
   const [color, setColor] = useState(event?.color ?? "");
-  const [staffId, setStaffId] = useState(event?.staffId ?? "");
+  const [staffId, setStaffId] = useState(event?.staffId ?? (creating ? editor.staffId ?? "" : ""));
   const [location, setLocation] = useState(event?.location ?? "");
-  const [province, setProvince] = useState(event?.province ?? "");
+  const [province, setProvince] = useState(event?.province ?? (creating ? editor.province ?? "" : ""));
   const [serviceId, setServiceId] = useState(event?.serviceId ?? (event?.otherServiceName ? "other" : ""));
   const [otherServiceName, setOtherServiceName] = useState(event?.otherServiceName ?? "");
-  const provinceTouched = useRef(Boolean(event?.province));
+  const provinceTouched = useRef(Boolean(event?.province || (creating && editor.province)));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fieldClass = "mt-1 h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base dark:border-gray-600 dark:bg-gray-900";
 
@@ -2413,33 +2677,66 @@ function hourAfter(time: string) {
   return { dateShift: false, time: `${String(hour + 1).padStart(2, "0")}:${String(minute).padStart(2, "0")}` };
 }
 
-function EventCard({ job, dense = false }: { job: CalendarJobRecord; dense?: boolean }) {
+const EventCard = memo(function EventCard({
+  job,
+  dense = false,
+  size = "medium",
+}: {
+  job: CalendarJobRecord;
+  dense?: boolean;
+  size?: "large" | "medium" | "small";
+}) {
   const style = provinceStyle(job.province);
   const place = job.province ?? "Province needed";
   const cancelled = job.status === "cancelled";
+  const marker = calendarStatusMarker(job.status, job.allDay);
+  const chip = provinceChipStyle(job.province);
+  const tier = dense ? (size === "large" ? "medium" : size === "medium" ? "small" : "small") : size;
   return (
     <span
-      className={`block h-full overflow-hidden rounded-md border text-left ${cancelled ? "line-through opacity-60" : ""} ${job.status === "completed" ? "opacity-80" : ""} ${dense ? "px-1.5 py-0.5 text-[11px] leading-tight" : "px-2 py-1.5 text-sm leading-snug"}`}
-      style={provinceChipStyle(job.province)}
+      className={`relative block h-full overflow-hidden rounded-md border text-left ${cancelled ? "line-through opacity-60" : ""} ${job.status === "completed" ? "opacity-80" : ""} ${tier === "small" ? "px-1 py-0.5 text-[10px] leading-tight" : tier === "medium" ? "px-1.5 py-0.5 text-[11px] leading-tight" : "px-2 py-1.5 text-sm leading-snug"}`}
+      style={{ ...chip, borderStyle: marker.borderStyle }}
+      title={eventLabel(job)}
     >
-      <span className="block truncate font-bold">{place}</span>
-      <span className="block truncate font-semibold">
-        {job.start ? clockLabel(job.start, job.allDay) : "TBD"} {job.customerName}
-      </span>
-      <span className="flex items-center gap-1 truncate">
-        <span className="truncate opacity-80">{job.serviceName}</span>
-        <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white" style={{ backgroundColor: style.accent }} title={job.staffName}>
-          {job.staffName === "TBD" ? "?" : job.staffName.slice(0, 1)}
+      {marker.badge && (
+        <span className="absolute right-0.5 top-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded bg-black/15 px-0.5 text-[9px] font-bold" aria-hidden>
+          {marker.badge}
         </span>
-      </span>
+      )}
+      <span className="sr-only">{marker.label}</span>
+      <span className="block truncate font-bold">{place}</span>
+      {tier !== "small" && (
+        <span className="block truncate font-semibold">
+          {job.start ? clockLabel(job.start, job.allDay) : "TBD"} {job.customerName}
+        </span>
+      )}
+      {tier === "small" && (
+        <span className="block truncate font-semibold">{job.customerName}</span>
+      )}
+      {tier === "large" && (
+        <span className="flex items-center gap-1 truncate">
+          <span className="truncate opacity-80">{job.serviceName}</span>
+          <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white" style={{ backgroundColor: style.accent }} title={job.staffName}>
+            {job.staffName === "TBD" ? "?" : job.staffName.slice(0, 1)}
+          </span>
+        </span>
+      )}
+      {tier === "medium" && (
+        <span className="flex items-center gap-1 truncate">
+          <span className="truncate opacity-80">{job.serviceName}</span>
+          <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white" style={{ backgroundColor: style.accent }} title={job.staffName}>
+            {job.staffName === "TBD" ? "?" : job.staffName.slice(0, 1)}
+          </span>
+        </span>
+      )}
     </span>
   );
-}
+});
 
 function MonthGrid({
   dates,
   monthKey,
-  jobs,
+  jobsByDate,
   events,
   today,
   selected,
@@ -2452,7 +2749,7 @@ function MonthGrid({
 }: {
   dates: string[];
   monthKey: string;
-  jobs: CalendarJobRecord[];
+  jobsByDate: Map<string, CalendarJobRecord[]>;
   events: ManualCalendarEvent[];
   today: string;
   selected: string;
@@ -2472,7 +2769,7 @@ function MonthGrid({
       </div>
       <div className="grid grid-cols-7">
         {dates.map((date) => {
-          const dayJobs = jobsOnDate(jobs, date);
+          const dayJobs = jobsOnDateFromIndex(jobsByDate, date);
           const dayEvents = eventsOnDate(events, date);
           const outside = !date.startsWith(monthKey);
           const shown = dayJobs.slice(0, 2);
@@ -2595,31 +2892,33 @@ function DayStrip({ days, anchor, today, onPick }: { days: string[]; anchor: str
 
 function TimeGrid({
   days,
-  jobs,
+  jobsByDate,
   events,
   today,
   nowMinutes,
   onOpen,
   onOpenEvent,
+  onOverflow,
   onDrop,
   onAddAppointment,
   dragged,
 }: {
   days: string[];
-  jobs: CalendarJobRecord[];
+  jobsByDate: Map<string, CalendarJobRecord[]>;
   events: ManualCalendarEvent[];
   today: string;
   nowMinutes: number;
   onOpen: (id: string) => void;
   onOpenEvent: (id: string) => void;
+  onOverflow: (date: string, items: DraftBlock[]) => void;
   onDrop: (payload: DragPayload, date: string, time: DropTime) => void;
   onAddAppointment: (date: string, time: string) => void;
   dragged: { current: boolean };
 }) {
   const showNow = days.includes(today) && nowMinutes >= CALENDAR_START_HOUR * 60 && nowMinutes <= (CALENDAR_END_HOUR + 1) * 60;
   return (
-    <div data-time-grid className={days.length > 3 ? "min-w-[52rem]" : "min-w-[20rem]"}>
-      <div className="grid border-b border-gray-200 dark:border-gray-800" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))` }}>
+    <div data-time-grid className={days.length > 3 ? "min-w-[56rem]" : "min-w-[20rem]"}>
+      <div className="sticky top-0 z-10 grid border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))` }}>
         <div />
         {days.map((date) => {
           const label = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", weekday: "short" }).format(new Date(`${date}T12:00:00+07:00`));
@@ -2637,7 +2936,7 @@ function TimeGrid({
         <div className="px-1 py-1 text-[10px] uppercase text-gray-400">All day</div>
         {days.map((date) => (
           <div key={date} className="max-h-24 space-y-0.5 overflow-y-auto border-l border-gray-200 p-0.5 dark:border-gray-800" {...dropHandlers(date, null, onDrop)}>
-            {jobsOnDate(jobs, date)
+            {jobsOnDateFromIndex(jobsByDate, date)
               .filter((job) => job.allDay || (job.start != null && (bangkokHour(job.start) < CALENDAR_START_HOUR || bangkokHour(job.start) > CALENDAR_END_HOUR)))
               .map((job) => (
                 <button
@@ -2706,9 +3005,14 @@ function TimeGrid({
         ))}
         <div className="pointer-events-none absolute inset-0 grid" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))` }}>
           <div />
-          {days.map((date) => (
+          {days.map((date) => {
+            const layout = placeColumn(jobsOnDateFromIndex(jobsByDate, date), events, date);
+            return (
             <div key={date} className="relative">
-              {placeColumn(jobsOnDate(jobs, date), events, date).map((item) => (
+              {layout.placed.map((item) => {
+                const height = Math.max(((item.end - item.start) / 60) * HOUR_PX - 6, 28);
+                const cardSize = height >= 70 ? "large" : height >= 44 ? "medium" : "small";
+                return (
                 <button
                   key={`${item.kind}-${item.id}`}
                   type="button"
@@ -2718,9 +3022,10 @@ function TimeGrid({
                   className="pointer-events-auto absolute cursor-grab overflow-hidden active:cursor-grabbing"
                   style={{
                     top: ((item.start - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX + 2,
-                    height: Math.max(((item.end - item.start) / 60) * HOUR_PX - 6, 28),
+                    height,
                     left: `calc(${(item.lane / item.lanes) * 100}% + 2px)`,
                     width: `calc(${100 / item.lanes}% - 4px)`,
+                    minWidth: item.lanes > 1 ? "4.5rem" : undefined,
                   }}
                   onDragStart={(event) => {
                     dragged.current = true;
@@ -2743,14 +3048,35 @@ function TimeGrid({
                     else onOpenEvent(item.event.id);
                   }}
                 >
-                  {item.kind === "job" ? <EventCard job={item.job} dense /> : <ManualEventCard event={item.event} dense />}
+                  {item.kind === "job" ? <EventCard job={item.job} dense size={cardSize} /> : <ManualEventCard event={item.event} dense />}
+                </button>
+                );
+              })}
+              {layout.overflows.map((group, index) => (
+                <button
+                  key={`overflow-${date}-${index}`}
+                  type="button"
+                  data-event
+                  className="pointer-events-auto absolute z-[1] rounded-md border border-dashed border-gray-400 bg-white/95 px-1 text-[10px] font-semibold text-gray-800 shadow-sm dark:border-gray-500 dark:bg-gray-900/95 dark:text-gray-100"
+                  style={{
+                    top: ((group.start - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX + 2,
+                    height: Math.max(((group.end - group.start) / 60) * HOUR_PX - 6, 28),
+                    left: `calc(${((MAX_VISIBLE_LANES - 1) / MAX_VISIBLE_LANES) * 100}% + 2px)`,
+                    width: `calc(${100 / MAX_VISIBLE_LANES}% - 4px)`,
+                    minWidth: "3.25rem",
+                  }}
+                  aria-label={`${group.items.length} more overlapping appointments`}
+                  onClick={() => onOverflow(date, group.items)}
+                >
+                  +{group.items.length} more
                 </button>
               ))}
             </div>
-          ))}
+            );
+          })}
         </div>
         {showNow && (
-          <div className="pointer-events-none absolute right-0 border-t-2 border-red-500" style={{ left: "3.5rem", top: ((nowMinutes - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX }} aria-hidden>
+          <div className="pointer-events-none absolute right-0 z-[2] border-t-2 border-red-500" style={{ left: "3.5rem", top: ((nowMinutes - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX }} aria-hidden>
             <span className="absolute -top-2.5 left-0 rounded bg-red-500 px-1 text-[10px] font-semibold text-white">Now</span>
           </div>
         )}
@@ -2921,7 +3247,7 @@ function DayDetail({ job }: { job: CalendarJobRecord }) {
 
 function AgendaList({
   dates,
-  jobs,
+  jobsByDate,
   events,
   today,
   nowMinutes,
@@ -2929,7 +3255,7 @@ function AgendaList({
   onOpenEvent,
 }: {
   dates: string[];
-  jobs: CalendarJobRecord[];
+  jobsByDate: Map<string, CalendarJobRecord[]>;
   events: ManualCalendarEvent[];
   today: string;
   nowMinutes: number;
@@ -2937,15 +3263,20 @@ function AgendaList({
   onOpenEvent: (id: string) => void;
 }) {
   const groups = dates
-    .map((date) => ({ date, jobs: jobsOnDate(jobs, date), events: eventsOnDate(events, date) }))
+    .map((date) => ({ date, jobs: jobsOnDateFromIndex(jobsByDate, date), events: eventsOnDate(events, date) }))
     .filter((group) => group.jobs.length > 0 || group.events.length > 0 || group.date === today);
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
       {groups.map((group) => (
         <section key={group.date} className="px-3 py-3">
-          <h2 id={group.date === today ? "calendar-today" : undefined} className="text-sm font-semibold">
-            {group.date === today ? "Today · " : ""}
-            {dayHeading(group.date)}
+          <h2 id={group.date === today ? "calendar-today" : undefined} className="flex flex-wrap items-baseline gap-2 text-sm font-semibold">
+            <span>
+              {group.date === today ? "Today · " : ""}
+              {dayHeading(group.date)}
+            </span>
+            <span className="text-xs font-medium text-gray-500">
+              {group.jobs.length + group.events.length} {group.jobs.length + group.events.length === 1 ? "item" : "items"}
+            </span>
           </h2>
           {group.jobs.length === 0 && group.events.length === 0 && <p className="mt-2 text-sm text-gray-500">Nothing scheduled.</p>}
           <ul className="mt-2 space-y-2">
@@ -2959,12 +3290,19 @@ function AgendaList({
             {group.jobs.map((job) => {
               const minutes = job.start && !job.allDay ? bangkokMinutes(job.start) : null;
               const upcoming = group.date === today && minutes != null && minutes >= nowMinutes;
+              const marker = calendarStatusMarker(job.status, job.allDay);
               return (
                 <li key={job.caseId}>
                   {upcoming && minutes != null && minutes < nowMinutes + 60 && <p className="mb-1 text-xs font-semibold text-red-600">Coming up</p>}
                   <button type="button" className="block w-full" aria-label={eventLabel(job)} onClick={() => onOpen(job.caseId)}>
                     <DayDetail job={job} />
                   </button>
+                  <p className="mt-0.5 px-1 text-[11px] text-gray-500">
+                    {marker.label}
+                    {" · "}
+                    {job.staffName}
+                    {job.province ? ` · ${job.province}` : ""}
+                  </p>
                 </li>
               );
             })}
@@ -3021,40 +3359,86 @@ function JobPopover({
     setStaffId(job.staffId ?? "");
   }, [error, job.province, job.staffId]);
 
+  const [copied, setCopied] = useState<string | null>(null);
+  const marker = calendarStatusMarker(job.status, job.allDay);
+  const paymentLabel =
+    job.outstandingSatang <= 0 && job.totalSatang > 0
+      ? "Paid"
+      : job.paidSatang > 0
+        ? `Partial · ${formatThb(job.outstandingSatang)} due`
+        : job.totalSatang > 0
+          ? "Unpaid"
+          : "No invoice amount";
+
+  async function copyText(label: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      window.setTimeout(() => setCopied(null), 1500);
+    } catch {
+      setCopied(null);
+    }
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-start md:justify-end md:bg-transparent md:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-stretch md:justify-end md:bg-black/20" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="calendar-job-title"
-        className="max-h-[88vh] w-full overflow-auto rounded-t-2xl bg-white p-4 shadow-2xl dark:bg-gray-950 md:mt-28 md:w-96 md:rounded-2xl md:border md:border-gray-200 dark:md:border-gray-700"
+        className="max-h-[92vh] w-full overflow-auto rounded-t-2xl bg-white p-4 shadow-2xl dark:bg-gray-950 md:mt-0 md:h-full md:max-h-none md:w-[26rem] md:rounded-none md:border-l md:border-gray-200 dark:md:border-gray-700"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 rounded-lg border px-2 py-1" style={provinceChipStyle(province || null)}>
+          <div className="min-w-0 flex-1 rounded-lg border px-2 py-1" style={{ ...provinceChipStyle(province || null), borderStyle: marker.borderStyle }}>
             <p className="text-xs font-bold">{province || "Province needed"}</p>
             <h2 id="calendar-job-title" className="truncate text-lg font-semibold">{job.customerName}</h2>
             <p className="truncate text-sm">{job.serviceName}</p>
+            <p className="mt-0.5 text-xs font-medium opacity-80">{marker.label}</p>
           </div>
           <button type="button" className="inline-flex h-11 w-11 items-center justify-center" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <dl className="mt-3 space-y-1 text-sm">
-          <div>{job.start ? clockLabel(job.start, job.allDay) : "Unscheduled"}</div>
-          <div>{date ? dayHeading(date) : "No date yet"}</div>
-          <div>{province || "Province needed"}</div>
-          <div>{CASE_STATUS_LABELS[job.status].en}</div>
-          <div>{job.staffName}</div>
+        <dl className="mt-3 space-y-1.5 text-sm">
+          <div className="flex justify-between gap-2"><dt className="text-gray-500">Work ID</dt><dd className="font-medium">{job.caseNumber}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-gray-500">When</dt><dd className="text-right font-medium">{job.start ? `${dayHeading(date)} · ${clockLabel(job.start, job.allDay)}` : "Unscheduled"}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-gray-500">Staff</dt><dd className="font-medium">{job.staffName}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-gray-500">Status</dt><dd className="font-medium">{CASE_STATUS_LABELS[job.status].en}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-gray-500">Payment</dt><dd className="text-right font-medium">{paymentLabel}</dd></div>
           {job.location && <div className="text-gray-600 dark:text-gray-300">{job.location}</div>}
+          {job.customerPhone && (
+            <div className="flex items-center justify-between gap-2">
+              <span>{job.customerPhone}</span>
+              <button type="button" className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-siam-blue hover:bg-gray-100 dark:hover:bg-gray-900" onClick={() => copyText("phone", job.customerPhone!)} aria-label="Copy phone">
+                <Copy className="h-3.5 w-3.5" />
+                {copied === "phone" ? "Copied" : "Copy"}
+              </button>
+            </div>
+          )}
+          {job.customerEmail && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate">{job.customerEmail}</span>
+              <button type="button" className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-siam-blue hover:bg-gray-100 dark:hover:bg-gray-900" onClick={() => copyText("email", job.customerEmail!)} aria-label="Copy email">
+                <Copy className="h-3.5 w-3.5" />
+                {copied === "email" ? "Copied" : "Copy"}
+              </button>
+            </div>
+          )}
           <div className="pt-1 text-gray-600 dark:text-gray-300">
             {formatThb(job.totalSatang)} · Deposit {formatThb(job.depositSatang)}
           </div>
           {job.invoiceNumber && <div>Invoice {job.invoiceNumber}</div>}
+          {job.description && (
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+              <p className="font-semibold">Notes</p>
+              <p className="mt-1 whitespace-pre-wrap">{job.description}</p>
+            </div>
+          )}
         </dl>
         {error && <p className="mt-2 text-sm text-red-700" role="alert">{error}</p>}
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Link href={`/admin/work-center/${job.caseId}`} className="inline-flex h-11 items-center justify-center rounded-lg border text-sm font-medium">Open work</Link>
+          <Link href={`/admin/work-center/${job.caseId}`} className="inline-flex h-11 items-center justify-center rounded-lg bg-siam-blue text-sm font-semibold text-white">Open work</Link>
           <Link href={`/admin/jobs/${job.caseId}`} className="inline-flex h-11 items-center justify-center rounded-lg border text-sm font-medium">Edit</Link>
           <button type="button" className="h-11 rounded-lg border text-sm font-medium" onClick={() => setEditing((open) => !open)}>Reschedule</button>
           {job.invoiceId ? (

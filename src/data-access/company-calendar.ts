@@ -315,7 +315,7 @@ export async function loadCompanyCalendar(input: {
     events: otherEvents.map(toManualEvent),
     summary: calendarSummary(jobs),
     health,
-    truncated: rows.length >= (searching ? 80 : 400),
+    truncated: rows.length >= (searching ? 80 : 250),
   };
 }
 
