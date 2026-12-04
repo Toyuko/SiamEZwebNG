@@ -47,7 +47,7 @@ export const DEFAULT_MAXIMUM_NORMAL_PERCENTAGE = 30;
 
 /**
  * Default ceiling for the standard 10/20/30 exposure ladder.
- * Individual services may raise or lock `maximum_normal_percentage` (e.g. driver-license 25% deposit).
+ * Individual services may raise or lock `maximum_normal_percentage` (e.g. driver-license 75% deposit).
  */
 export const HARD_MAX_SERVICE_PERCENTAGE = 30;
 

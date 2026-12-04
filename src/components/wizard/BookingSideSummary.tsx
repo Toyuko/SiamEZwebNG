@@ -110,7 +110,7 @@ export function BookingSideSummary({
         )}
 
         <p className="mt-4 text-[11px] leading-relaxed text-[#64748B]">
-          Deposit is typically 25% now. Remaining balance is due after you get your license.
+          Deposit is typically 75% now. Remaining balance is due after you get your license.
         </p>
       </div>
     </aside>

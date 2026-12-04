@@ -240,14 +240,14 @@ describe("specialty formData transforms", () => {
     expect(dl.basePriceThb).toBe(4_500);
     expect(dl.addonsTotalThb).toBe(1500);
     expect(dl.totalThb).toBe(6_000);
-    expect(dl.depositThb).toBe(1_500);
-    expect(dl.remainingThb).toBe(4_500);
+    expect(dl.depositThb).toBe(4_500);
+    expect(dl.remainingThb).toBe(1_500);
     expect(dl.currency).toBe("THB");
     expect(dl.addons.translationLetter).toBe(true);
     expect(dl.addons.addressCertificate).toBe(false);
   });
 
-  it("quotes 4,500 THB with a 25% deposit for own license + self residential certificate", () => {
+  it("quotes 4,500 THB with a 75% deposit for own license + self residential certificate", () => {
     const payload = buildDriverLicenseFormData({
       name: "Ada",
       email: "ada@example.com",
@@ -273,9 +273,9 @@ describe("specialty formData transforms", () => {
     expect(dl.residentialCertificate).toBe("self");
     expect(dl.basePriceThb).toBe(4_500);
     expect(dl.totalThb).toBe(4_500);
-    expect(dl.depositPercent).toBe(25);
-    expect(dl.depositThb).toBe(1_125);
-    expect(dl.remainingThb).toBe(3_375);
+    expect(dl.depositPercent).toBe(75);
+    expect(dl.depositThb).toBe(3_375);
+    expect(dl.remainingThb).toBe(1_125);
   });
 
   it("prices apply_new the same as conversion", () => {

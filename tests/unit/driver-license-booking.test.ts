@@ -8,10 +8,10 @@ import {
 } from "@/lib/driver-license-booking";
 
 describe("driver license quote answers", () => {
-  it("uses a 25% deposit", () => {
-    expect(DRIVER_LICENSE_DEPOSIT_PERCENT).toBe(25);
-    expect(computeDepositThb(4_500)).toBe(1_125);
-    expect(computeDepositThb(15_000)).toBe(3_750);
+  it("uses a 75% deposit", () => {
+    expect(DRIVER_LICENSE_DEPOSIT_PERCENT).toBe(75);
+    expect(computeDepositThb(4_500)).toBe(3_375);
+    expect(computeDepositThb(15_000)).toBe(11_250);
   });
 
   it("applies flat conversion pricing for any vehicle type", () => {

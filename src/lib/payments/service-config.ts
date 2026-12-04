@@ -4,6 +4,7 @@
  * Never duplicates Service pricing — only payment timing / exposure.
  */
 
+import { DRIVER_LICENSE_DEPOSIT_PERCENT } from "@/lib/driver-license-booking";
 import type { ServicePaymentConfig, ExposureStrategy } from "./strategy";
 import {
   DEFAULT_MAXIMUM_NORMAL_PERCENTAGE,
@@ -36,10 +37,10 @@ export const SERVICE_PAYMENT_DEFAULTS: Record<string, ServicePaymentConfig> = {
   "basic-translation": config("LOW_EXPOSURE"),
   "translation-services": config("LOW_EXPOSURE"),
   "police-clearance": config("LOW_EXPOSURE"),
-  /** 25% deposit at booking; remaining 75% after you get your license. */
+  /** 75% deposit at booking; remaining 25% after you get your license. */
   "driver-license": config("NORMAL_EXPOSURE", {
-    default_initial_percentage: 25,
-    maximum_normal_percentage: 25,
+    default_initial_percentage: DRIVER_LICENSE_DEPOSIT_PERCENT,
+    maximum_normal_percentage: DRIVER_LICENSE_DEPOSIT_PERCENT,
     allow_milestones: false,
   }),
   "vehicle-registration": config("NORMAL_EXPOSURE"),

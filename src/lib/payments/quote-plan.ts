@@ -3,6 +3,7 @@
  * AI never invents amounts — this uses engine line items + service payment config.
  */
 
+import { DRIVER_LICENSE_DEPOSIT_PERCENT } from "@/lib/driver-license-booking";
 import type { PricingLineItem, PricingResult } from "@/lib/pricing/types";
 import { getPaymentExperimentConfig } from "./copy";
 import type { ServicePaymentConfig } from "./strategy";
@@ -17,6 +18,8 @@ import {
   type PaymentModel,
   type QuoteComplexity,
 } from "./strategy";
+
+const DRIVER_LICENSE_REMAINING_PERCENT = 100 - DRIVER_LICENSE_DEPOSIT_PERCENT;
 
 export type PaymentChoice = "initial" | "full";
 
@@ -141,7 +144,7 @@ export function selectLowestPercentage(input: {
   let percentage = ceiling;
   let reason = reasonForPercentage(percentage, input.serviceSlug);
 
-  // Driver-license uses a fixed 25% deposit; AI may only lower percentages on
+  // Driver-license uses a fixed deposit; AI may only lower percentages on
   // the standard ≤30% ladder for other services.
   const allowAiLower = ceiling <= 30 && input.serviceSlug !== "driver-license";
 
@@ -164,7 +167,7 @@ export function selectLowestPercentage(input: {
 
 function reasonForPercentage(percentage: number, serviceSlug?: string): string {
   if (serviceSlug === "driver-license") {
-    return "A 25% deposit reserves your appointment and starts document prep. The remaining 75% is due after you get your license.";
+    return `A ${DRIVER_LICENSE_DEPOSIT_PERCENT}% deposit reserves your appointment and starts document prep. The remaining ${DRIVER_LICENSE_REMAINING_PERCENT}% is due after you get your license.`;
   }
   if (percentage <= 10) {
     return "This service has low upfront cost, so only a small payment is needed to secure your booking.";
@@ -185,7 +188,7 @@ function customerMessage(
   serviceSlug?: string
 ): string {
   if (serviceSlug === "driver-license") {
-    return `Pay a 25% deposit of ${initialThbHint.toLocaleString("en-US")} THB today to reserve your booking. The remaining 75% is due after you get your license.`;
+    return `Pay a ${DRIVER_LICENSE_DEPOSIT_PERCENT}% deposit of ${initialThbHint.toLocaleString("en-US")} THB today to reserve your booking. The remaining ${DRIVER_LICENSE_REMAINING_PERCENT}% is due after you get your license.`;
   }
   if (percentage != null && percentage >= 50) {
     return `Pay a ${percentage}% deposit of ${initialThbHint.toLocaleString("en-US")} THB today to reserve your booking. The balance is due after you get your license.`;

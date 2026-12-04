@@ -72,7 +72,7 @@ export const driverLicensePricing: ServicePricingConfig = {
   validityDays: 14,
   normalizeRequirements: normalizeDriverLicenseRequirements,
   conciergeHint:
-    "Ask each quote question in turn: valid foreign license, residential certificate (self vs we help), fitness/eyesight, and car vs motorcycle vs both. Conversion, renewal, and IDP are 4,500 THB. New license is bike 10,000 / car 15,000 / both 20,000 THB. Deposit is 25% now and 75% after they get the license. Never invent prices.",
+    "Ask each quote question in turn: valid foreign license, residential certificate (self vs we help), fitness/eyesight, and car vs motorcycle vs both. Conversion, renewal, and IDP are 4,500 THB. New license is bike 10,000 / car 15,000 / both 20,000 THB. Deposit is 75% now and 25% after they get the license. Never invent prices.",
   questions: [
     {
       name: "category",

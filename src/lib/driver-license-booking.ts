@@ -4,8 +4,8 @@ export type LicenseServiceCategory = "conversion" | "renewal" | "apply_new" | "i
 export type LicenseVehicleType = "bike" | "car" | "both";
 export type ResidentialCertificatePlan = "self" | "need_help";
 
-/** Share of total due at booking; remaining 75% is due after you get your license. */
-export const DRIVER_LICENSE_DEPOSIT_PERCENT = 25;
+/** Share of total due at booking; remaining 25% is due after you get your license. */
+export const DRIVER_LICENSE_DEPOSIT_PERCENT = 75;
 
 export function computeDepositThb(totalThb: number): number {
   return Math.round((Math.max(0, totalThb) * DRIVER_LICENSE_DEPOSIT_PERCENT) / 100);
