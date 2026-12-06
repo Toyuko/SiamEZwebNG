@@ -1,10 +1,30 @@
 import { DRIVER_LICENSE_PRICES } from "@/config/driver-license-price-guide";
 import { driverLicenseCountryOptions } from "@/config/driver-license-countries";
-import { normalizeDriverLicenseRequirements } from "@/lib/driver-license-booking";
+import {
+  driverLicenseProvinceOptions,
+  normalizeDriverLicenseRequirements,
+} from "@/lib/driver-license-booking";
 import type { WizardFieldConfig } from "@/config/wizards/types";
 import type { ServicePricingConfig } from "@/lib/pricing/types";
 
 export const driverLicenseQuoteQuestions: WizardFieldConfig[] = [
+  {
+    name: "province",
+    type: "select",
+    label: "Which province are you in?",
+    description:
+      "Bangkok uses standard rates. Other provinces are ฿6,000 for conversion, renewal, and IDP.",
+    required: true,
+    presentation: "native",
+    options: driverLicenseProvinceOptions(),
+  },
+  {
+    name: "city",
+    type: "text",
+    label: "City / district",
+    placeholder: "e.g. Chiang Mai city, Bang Na, Pattaya",
+    required: true,
+  },
   {
     name: "hasForeignLicense",
     type: "select",
@@ -67,6 +87,73 @@ export const driverLicenseQuoteQuestions: WizardFieldConfig[] = [
   },
 ];
 
+function locationServiceRules() {
+  const bangkok = "bangkok" as const;
+  const outside = "outside_bangkok" as const;
+  const vehicles = ["bike", "car", "both"] as const;
+
+  const conversionRenewal = (
+    category: "conversion" | "renewal",
+    location: typeof bangkok | typeof outside,
+    amount: number
+  ) =>
+    vehicles.map((vehicle) => ({
+      id: `${category}-${vehicle}-${location === bangkok ? "bkk" : "outside"}`,
+      label:
+        category === "conversion"
+          ? `License conversion (${vehicle === "both" ? "car + bike" : vehicle === "bike" ? "motorcycle" : "car"})${location === outside ? " — outside Bangkok" : ""}`
+          : `License renewal (${vehicle === "both" ? "car + bike" : vehicle === "bike" ? "motorcycle" : "car"})${location === outside ? " — outside Bangkok" : ""}`,
+      category: "service" as const,
+      amountThb: amount,
+      when: {
+        and: [
+          { field: "category", equals: category },
+          { field: "vehicleType", equals: vehicle },
+          { field: "serviceLocation", equals: location },
+        ],
+      },
+    }));
+
+  return [
+    ...conversionRenewal("conversion", bangkok, DRIVER_LICENSE_PRICES.conversion.car),
+    ...conversionRenewal(
+      "conversion",
+      outside,
+      DRIVER_LICENSE_PRICES.outsideBangkok.conversion.car
+    ),
+    ...conversionRenewal("renewal", bangkok, DRIVER_LICENSE_PRICES.renewal.car),
+    ...conversionRenewal(
+      "renewal",
+      outside,
+      DRIVER_LICENSE_PRICES.outsideBangkok.renewal.car
+    ),
+    {
+      id: "idp-bkk",
+      label: "International Driving Permit",
+      category: "service" as const,
+      amountThb: DRIVER_LICENSE_PRICES.idp,
+      when: {
+        and: [
+          { field: "category", equals: "idp" },
+          { field: "serviceLocation", equals: bangkok },
+        ],
+      },
+    },
+    {
+      id: "idp-outside",
+      label: "International Driving Permit — outside Bangkok",
+      category: "service" as const,
+      amountThb: DRIVER_LICENSE_PRICES.outsideBangkok.idp,
+      when: {
+        and: [
+          { field: "category", equals: "idp" },
+          { field: "serviceLocation", equals: outside },
+        ],
+      },
+    },
+  ];
+}
+
 /** Driver's license — mirrors src/lib/driver-license-booking.ts amounts (THB). */
 export const driverLicensePricing: ServicePricingConfig = {
   serviceSlug: "driver-license",
@@ -74,7 +161,7 @@ export const driverLicensePricing: ServicePricingConfig = {
   validityDays: 14,
   normalizeRequirements: normalizeDriverLicenseRequirements,
   conciergeHint:
-    "Ask each quote question in turn: valid foreign license, car vs motorcycle vs both, residential certificate (self vs we help — ฿2,000 per license / ฿4,000 for both), fitness/eyesight, and nationality. For foreign conversion also ask which country issued the license; translation letter (+฿1,500) is only for conversion and should be selected automatically for non-English-speaking countries. Conversion, renewal, and IDP are 4,500 THB. New license is bike 10,000 / car 15,000 / both 20,000 THB. Deposit is 75% now and 25% after they get the license. Never invent prices.",
+    "Ask which Thai province and city/district they are in first. Bangkok uses the standard rate (conversion, renewal, and IDP at 4,500 THB). Any other province is 6,000 THB for conversion, renewal, and IDP. New license prices stay the same everywhere: bike 10,000 / car 15,000 / both 20,000 THB. Then ask: valid foreign license, car vs motorcycle vs both, residential certificate (self vs we help — ฿2,000 per license / ฿4,000 for both), fitness/eyesight, and nationality. For foreign conversion also ask which country issued the license; translation letter (+฿1,500) is only for conversion and should be selected automatically for non-English-speaking countries. Deposit is 75% now and 25% after they get the license. Never invent prices.",
   questions: [
     {
       name: "category",
@@ -113,78 +200,7 @@ export const driverLicensePricing: ServicePricingConfig = {
     },
   ],
   rules: [
-    {
-      id: "conversion-bike",
-      label: "License conversion (motorcycle)",
-      category: "service",
-      amountThb: DRIVER_LICENSE_PRICES.conversion.bike,
-      when: {
-        and: [
-          { field: "category", equals: "conversion" },
-          { field: "vehicleType", equals: "bike" },
-        ],
-      },
-    },
-    {
-      id: "conversion-car",
-      label: "License conversion (car)",
-      category: "service",
-      amountThb: DRIVER_LICENSE_PRICES.conversion.car,
-      when: {
-        and: [
-          { field: "category", equals: "conversion" },
-          { field: "vehicleType", equals: "car" },
-        ],
-      },
-    },
-    {
-      id: "conversion-both",
-      label: "License conversion (car + bike)",
-      category: "service",
-      amountThb: DRIVER_LICENSE_PRICES.conversion.both,
-      when: {
-        and: [
-          { field: "category", equals: "conversion" },
-          { field: "vehicleType", equals: "both" },
-        ],
-      },
-    },
-    {
-      id: "renewal-bike",
-      label: "License renewal (motorcycle)",
-      category: "service",
-      amountThb: DRIVER_LICENSE_PRICES.renewal.bike,
-      when: {
-        and: [
-          { field: "category", equals: "renewal" },
-          { field: "vehicleType", equals: "bike" },
-        ],
-      },
-    },
-    {
-      id: "renewal-car",
-      label: "License renewal (car)",
-      category: "service",
-      amountThb: DRIVER_LICENSE_PRICES.renewal.car,
-      when: {
-        and: [
-          { field: "category", equals: "renewal" },
-          { field: "vehicleType", equals: "car" },
-        ],
-      },
-    },
-    {
-      id: "renewal-both",
-      label: "License renewal (car + bike)",
-      category: "service",
-      amountThb: DRIVER_LICENSE_PRICES.renewal.both,
-      when: {
-        and: [
-          { field: "category", equals: "renewal" },
-          { field: "vehicleType", equals: "both" },
-        ],
-      },
-    },
+    ...locationServiceRules(),
     {
       id: "new-bike",
       label: "New license (motorcycle)",
@@ -220,13 +236,6 @@ export const driverLicensePricing: ServicePricingConfig = {
           { field: "vehicleType", equals: "both" },
         ],
       },
-    },
-    {
-      id: "idp",
-      label: "International Driving Permit",
-      category: "service",
-      amountThb: DRIVER_LICENSE_PRICES.idp,
-      when: { field: "category", equals: "idp" },
     },
     {
       id: "lost-replacement",

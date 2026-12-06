@@ -39,6 +39,15 @@ export function BookingSideSummary({
   paymentChoice,
 }: BookingSideSummaryProps) {
   const category = labelFor(values.category, CATEGORY_LABELS);
+  const province =
+    typeof values.province === "string" && values.province.trim()
+      ? values.province.trim()
+      : labelFor(values.serviceLocation, {
+          bangkok: "Bangkok",
+          outside_bangkok: "Outside Bangkok",
+        });
+  const city =
+    typeof values.city === "string" && values.city.trim() ? values.city.trim() : null;
   const vehicle = labelFor(values.vehicleType, VEHICLE_LABELS);
   const appointment =
     typeof values.appointmentDate === "string" && values.appointmentDate
@@ -70,6 +79,18 @@ export function BookingSideSummary({
             <div>
               <dt className="text-[#64748B]">Service</dt>
               <dd className="font-medium text-siam-ink">{category}</dd>
+            </div>
+          ) : null}
+          {province ? (
+            <div>
+              <dt className="text-[#64748B]">Province</dt>
+              <dd className="font-medium text-siam-ink">{province}</dd>
+            </div>
+          ) : null}
+          {city ? (
+            <div>
+              <dt className="text-[#64748B]">City / district</dt>
+              <dd className="font-medium text-siam-ink">{city}</dd>
             </div>
           ) : null}
           {vehicle ? (

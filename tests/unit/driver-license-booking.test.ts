@@ -10,6 +10,7 @@ import {
   isValidDriverLicenseAppointmentDate,
   normalizeDriverLicenseRequirements,
   residentialCertificateQty,
+  serviceLocationFromProvince,
   toNearestBusinessDayYmd,
 } from "@/lib/driver-license-booking";
 
@@ -24,6 +25,33 @@ describe("driver license quote answers", () => {
     expect(computeBasePriceThb("conversion", "car")).toBe(DRIVER_LICENSE_PRICES.conversion.car);
     expect(computeBasePriceThb("conversion", "bike")).toBe(DRIVER_LICENSE_PRICES.conversion.bike);
     expect(computeBasePriceThb("conversion", "both")).toBe(DRIVER_LICENSE_PRICES.conversion.both);
+  });
+
+  it("raises conversion, renewal, and IDP outside Bangkok to 6,000 THB", () => {
+    expect(computeBasePriceThb("conversion", "car", "outside_bangkok")).toBe(6_000);
+    expect(computeBasePriceThb("renewal", "bike", "outside_bangkok")).toBe(6_000);
+    expect(computeBasePriceThb("idp", null, "outside_bangkok")).toBe(6_000);
+    expect(computeBasePriceThb("apply_new", "car", "outside_bangkok")).toBe(
+      DRIVER_LICENSE_PRICES.newLicense.car
+    );
+  });
+
+  it("derives Bangkok vs outside pricing from province", () => {
+    expect(serviceLocationFromProvince("Bangkok")).toBe("bangkok");
+    expect(serviceLocationFromProvince("Chiang Mai")).toBe("outside_bangkok");
+    expect(serviceLocationFromProvince("Phuket")).toBe("outside_bangkok");
+    expect(
+      normalizeDriverLicenseRequirements({
+        province: "Chon Buri",
+        category: "conversion",
+      }).serviceLocation
+    ).toBe("outside_bangkok");
+    expect(
+      normalizeDriverLicenseRequirements({
+        province: "Bangkok",
+        category: "conversion",
+      }).serviceLocation
+    ).toBe("bangkok");
   });
 
   it("prices residential certificates per license paper", () => {

@@ -1,12 +1,37 @@
 import { DRIVER_LICENSE_PRICES } from "@/config/driver-license-price-guide";
+import {
+  BANGKOK_PROVINCE_CODE,
+  resolveProvinceCode,
+  THAI_PROVINCES,
+} from "@/lib/directory/provinces";
 import { isThaiPublicHolidayYmd } from "@/config/thai-public-holidays";
 
 export type LicenseServiceCategory = "conversion" | "renewal" | "apply_new" | "idp";
 export type LicenseVehicleType = "bike" | "car" | "both";
 export type ResidentialCertificatePlan = "self" | "need_help";
+export type DriverLicenseServiceLocation = "bangkok" | "outside_bangkok";
 
 /** Share of total due at booking; remaining 25% is due after you get your license. */
 export const DRIVER_LICENSE_DEPOSIT_PERCENT = 75;
+
+/** Bangkok is the default / standard rate when location is missing. */
+export function resolveServiceLocation(value: unknown): DriverLicenseServiceLocation {
+  return value === "outside_bangkok" ? "outside_bangkok" : "bangkok";
+}
+
+/** Derive Bangkok vs outside pricing from a province name or geocode. */
+export function serviceLocationFromProvince(province: unknown): DriverLicenseServiceLocation {
+  if (typeof province !== "string" || !province.trim()) return "bangkok";
+  const code = resolveProvinceCode(province);
+  if (!code) return "outside_bangkok";
+  return code === BANGKOK_PROVINCE_CODE ? "bangkok" : "outside_bangkok";
+}
+
+export function driverLicenseProvinceOptions(): { value: string; label: string }[] {
+  return [...THAI_PROVINCES]
+    .sort((a, b) => a.nameEn.localeCompare(b.nameEn))
+    .map((province) => ({ value: province.nameEn, label: province.nameEn }));
+}
 
 export function computeDepositThb(totalThb: number): number {
   return Math.round((Math.max(0, totalThb) * DRIVER_LICENSE_DEPOSIT_PERCENT) / 100);
@@ -41,6 +66,12 @@ export function normalizeDriverLicenseRequirements(
   requirements: Record<string, unknown>
 ): Record<string, unknown> {
   const next: Record<string, unknown> = { ...requirements };
+  if (typeof next.province === "string" && next.province.trim()) {
+    next.serviceLocation = serviceLocationFromProvince(next.province);
+  } else {
+    next.serviceLocation = resolveServiceLocation(next.serviceLocation);
+  }
+
   const category = next.category;
   if (category !== "renewal" && category !== "idp" && category !== "lost_replacement") {
     if (isYesAnswer(next.hasForeignLicense)) next.category = "conversion";
@@ -73,17 +104,26 @@ export function normalizeDriverLicenseRequirements(
 
 export function computeBasePriceThb(
   category: LicenseServiceCategory,
-  vehicle: LicenseVehicleType | null
+  vehicle: LicenseVehicleType | null,
+  location: DriverLicenseServiceLocation | unknown = "bangkok"
 ): number {
-  if (category === "idp") return DRIVER_LICENSE_PRICES.idp;
+  const loc = resolveServiceLocation(location);
+  const outside = loc === "outside_bangkok";
+  if (category === "idp") {
+    return outside ? DRIVER_LICENSE_PRICES.outsideBangkok.idp : DRIVER_LICENSE_PRICES.idp;
+  }
   if (!vehicle) return 0;
   switch (category) {
     case "conversion":
-      return DRIVER_LICENSE_PRICES.conversion[vehicle];
+      return outside
+        ? DRIVER_LICENSE_PRICES.outsideBangkok.conversion[vehicle]
+        : DRIVER_LICENSE_PRICES.conversion[vehicle];
     case "apply_new":
       return DRIVER_LICENSE_PRICES.newLicense[vehicle];
     case "renewal":
-      return DRIVER_LICENSE_PRICES.renewal[vehicle];
+      return outside
+        ? DRIVER_LICENSE_PRICES.outsideBangkok.renewal[vehicle]
+        : DRIVER_LICENSE_PRICES.renewal[vehicle];
     default:
       return 0;
   }

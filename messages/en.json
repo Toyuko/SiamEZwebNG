@@ -948,16 +948,12 @@
         "title": "Conversion",
         "rows": [
           {
-            "label": "Car",
+            "label": "Bangkok (car, bike, or both)",
             "price": "4,500 THB"
           },
           {
-            "label": "Bike",
-            "price": "4,500 THB"
-          },
-          {
-            "label": "Both",
-            "price": "4,500 THB"
+            "label": "Outside Bangkok (car, bike, or both)",
+            "price": "6,000 THB"
           }
         ]
       },
@@ -965,8 +961,12 @@
         "title": "International license",
         "rows": [
           {
-            "label": "IDP",
+            "label": "IDP — Bangkok",
             "price": "4,500 THB"
+          },
+          {
+            "label": "IDP — Outside Bangkok",
+            "price": "6,000 THB"
           }
         ]
       },
@@ -974,16 +974,12 @@
         "title": "Renewal",
         "rows": [
           {
-            "label": "Car",
+            "label": "Bangkok (car, bike, or both)",
             "price": "4,500 THB"
           },
           {
-            "label": "Bike",
-            "price": "4,500 THB"
-          },
-          {
-            "label": "Both",
-            "price": "4,500 THB"
+            "label": "Outside Bangkok (car, bike, or both)",
+            "price": "6,000 THB"
           }
         ]
       }
@@ -1139,10 +1135,10 @@
     "categoryRenewal": "Renewal",
     "categoryApplyNew": "Apply new",
     "categoryIdp": "International Driving Permit (IDP)",
-    "categoryPriceConversion": "4,500 THB (car, bike, or both)",
-    "categoryPriceRenewal": "4,500 THB (car, bike, or both)",
+    "categoryPriceConversion": "Bangkok 4,500 / Outside Bangkok 6,000 THB",
+    "categoryPriceRenewal": "Bangkok 4,500 / Outside Bangkok 6,000 THB",
     "categoryPriceApplyNew": "Bike 10,000 / Car 15,000 / Both 20,000 THB",
-    "categoryPriceIdp": "4,500 THB",
+    "categoryPriceIdp": "Bangkok 4,500 / Outside Bangkok 6,000 THB",
     "qForeignLicense": "Do you have a valid license from your country?",
     "qForeignLicenseYes": "Yes, I have a valid license from my country",
     "qForeignLicenseNo": "No, I do not have a valid foreign license",

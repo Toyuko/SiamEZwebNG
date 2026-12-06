@@ -5,6 +5,7 @@ import {
   DRIVER_LICENSE_DEPOSIT_PERCENT,
   isYesAnswer,
   normalizeDriverLicenseRequirements,
+  resolveServiceLocation,
   type LicenseAddons,
   type LicenseServiceCategory,
   type LicenseVehicleType,
@@ -32,6 +33,7 @@ export function buildDriverLicenseFormData(
 ): Record<string, unknown> {
   const normalized = normalizeDriverLicenseRequirements(values);
   const category = normalized.category as LicenseServiceCategory;
+  const serviceLocation = resolveServiceLocation(normalized.serviceLocation);
   const vehicleType =
     category === "idp" ? null : ((normalized.vehicleType as LicenseVehicleType) || null);
   const residentialCertificate = asResidentialPlan(normalized.residentialCertificate);
@@ -41,7 +43,7 @@ export function buildDriverLicenseFormData(
     addressCertificate:
       residentialCertificate === "need_help" || Boolean(normalized.addonAddressCertificate),
   };
-  const basePriceThb = computeBasePriceThb(category, vehicleType);
+  const basePriceThb = computeBasePriceThb(category, vehicleType, serviceLocation);
   const addonsTotalThb = computeAddonsTotalThb(addons, vehicleType);
   const totalThb = basePriceThb + addonsTotalThb;
   const depositThb = computeDepositThb(totalThb);
@@ -54,6 +56,9 @@ export function buildDriverLicenseFormData(
     depositPaymentMethod: values.depositPaymentMethod ?? "online",
     driverLicense: {
       category,
+      serviceLocation,
+      province: trimOrUndefined(normalized.province),
+      city: trimOrUndefined(normalized.city),
       vehicleType,
       hasForeignLicense: isYesAnswer(normalized.hasForeignLicense),
       foreignLicenseCountry:

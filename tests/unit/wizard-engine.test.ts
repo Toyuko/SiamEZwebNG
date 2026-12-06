@@ -291,6 +291,7 @@ describe("specialty formData transforms", () => {
       phone: "+66",
       nationality: "German",
       category: "conversion",
+      serviceLocation: "bangkok",
       foreignLicenseCountry: "DE",
       residentialCertificate: "need_help",
       vehicleType: "both",
@@ -306,6 +307,32 @@ describe("specialty formData transforms", () => {
     expect(dl.addons.addressCertificate).toBe(true);
     expect(dl.addonsTotalThb).toBe(4_000);
     expect(dl.totalThb).toBe(8_500);
+  });
+
+  it("quotes 6,000 THB for conversion outside Bangkok", () => {
+    const payload = buildDriverLicenseFormData({
+      name: "Ada",
+      email: "ada@example.com",
+      phone: "+66",
+      nationality: "German",
+      category: "conversion",
+      province: "Chiang Mai",
+      city: "Mueang Chiang Mai",
+      vehicleType: "car",
+      appointmentDate: "2026-08-10",
+    });
+    const dl = payload.driverLicense as {
+      serviceLocation: string;
+      province?: string;
+      city?: string;
+      basePriceThb: number;
+      totalThb: number;
+    };
+    expect(dl.province).toBe("Chiang Mai");
+    expect(dl.city).toBe("Mueang Chiang Mai");
+    expect(dl.serviceLocation).toBe("outside_bangkok");
+    expect(dl.basePriceThb).toBe(6_000);
+    expect(dl.totalThb).toBe(6_000);
   });
 
   it("prices apply_new the same as conversion", () => {
