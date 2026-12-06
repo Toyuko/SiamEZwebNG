@@ -991,8 +991,12 @@
     "priceGuideAdditionalTitle": "Additional",
     "priceGuideAdditionalRows": [
       {
-        "label": "Residential certificate",
-        "price": "2,500 THB"
+        "label": "Residential certificate (per license)",
+        "price": "2,000 THB"
+      },
+      {
+        "label": "Residential certificate (car + bike)",
+        "price": "4,000 THB"
       },
       {
         "label": "Translation letter",
@@ -1144,7 +1148,7 @@
     "qForeignLicenseNo": "No, I do not have a valid foreign license",
     "qResidential": "Are you able to obtain a residential certificate from your embassy or immigration, or would you like us to help?",
     "qResidentialSelf": "Yes, I can obtain it from my embassy or immigration",
-    "qResidentialHelp": "Please help me obtain a residential certificate (+2,500 THB)",
+    "qResidentialHelp": "Please help me obtain a residential certificate (+2,000 THB per license)",
     "qFitToDrive": "Is your eyesight OK, and are you fully fit and healthy to drive?",
     "qFitToDriveYes": "Yes, my eyesight is OK and I am fit to drive",
     "qFitToDriveNo": "No / I am not sure",
@@ -1159,7 +1163,7 @@
     "addonTranslation": "Translation letter",
     "addonTranslationPrice": "+1,500 THB",
     "addonAddress": "Residential certificate",
-    "addonAddressPrice": "+2,500 THB",
+    "addonAddressPrice": "+2,000 THB each",
     "summaryBase": "Base service",
     "summaryAddons": "Add-ons",
     "summaryTotal": "Total",
@@ -1167,10 +1171,11 @@
     "summaryRemaining": "Balance after you get your license (25%)",
     "skipAddonsNote": "You can proceed without add-ons.",
     "dateTitle": "Choose your date",
-    "dateHint": "Pick a weekday (Monday–Friday) at least three days from today. Weekends are not available. Car and bike together may need a longer slot.",
+    "dateHint": "Pick a weekday (Monday–Friday) at least three days from today. Weekends and Thai public holidays are not available. Car and bike together may need a longer slot.",
     "dateLabel": "Appointment date",
     "dateErrorRequired": "Please select an appointment date.",
     "dateErrorWeekend": "Appointments are weekdays only (Monday–Friday).",
+    "dateErrorHoliday": "That date is a Thai public holiday. Please choose another weekday.",
     "dateErrorTooSoon": "Choose a date on or after the first allowed weekday (three-day lead time).",
     "paymentTitle": "Payment & receipt",
     "paymentLead": "Review your total, transfer the 75% deposit via Bangkok Bank or PromptPay, then upload your slip. The remaining 25% is due after you get your license.",

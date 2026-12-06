@@ -7,8 +7,8 @@ import type { WizardFieldConfig } from "@/config/wizards/types";
 import { evaluateCondition } from "@/components/wizard/lib/conditionals";
 import {
   getMinimumAppointmentDateString,
-  isWeekendYmd,
-  toNearestWeekdayYmd,
+  isClosedAppointmentYmd,
+  toNearestBusinessDayYmd,
 } from "@/lib/driver-license-booking";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -321,9 +321,9 @@ export function WizardField<T extends FieldValues>({
                   field.type === "date" &&
                   field.customValidate === "driverLicenseAppointment" &&
                   raw &&
-                  isWeekendYmd(raw)
+                  isClosedAppointmentYmd(raw)
                 ) {
-                  rhf.onChange(toNearestWeekdayYmd(raw) ?? "");
+                  rhf.onChange(toNearestBusinessDayYmd(raw) ?? "");
                   return;
                 }
                 rhf.onChange(raw);

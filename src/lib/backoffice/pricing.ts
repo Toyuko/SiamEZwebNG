@@ -12,7 +12,7 @@ export const DEFAULT_PRICE_CATALOGUE: { code: string; name: string; amountSatang
   { code: "licence_conversion", name: "Licence conversion", amountSatang: 450_000, sortOrder: 40 },
   { code: "international_licence", name: "International driving permit", amountSatang: 450_000, sortOrder: 50 },
   { code: "licence_renewal", name: "Licence renewal", amountSatang: 450_000, sortOrder: 60 },
-  { code: "residential_certificate", name: "Residential certificate", amountSatang: 250_000, sortOrder: 70 },
+  { code: "residential_certificate", name: "Residential certificate", amountSatang: 200_000, sortOrder: 70 },
   { code: "translation_letter", name: "Translation letter", amountSatang: 150_000, sortOrder: 80 },
   { code: "booking_only", name: "Booking only", amountSatang: 150_000, sortOrder: 90 },
   { code: "lost_licence_address_update", name: "Lost licence or address update", amountSatang: 150_000, sortOrder: 100 },

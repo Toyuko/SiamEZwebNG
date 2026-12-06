@@ -67,7 +67,7 @@ export const depositPaymentMethodAppointmentField: WizardFieldConfig = {
     },
     {
       value: "office_cash",
-      label: "Pay deposit in cash at the SiamEZ office on your appointment day",
+      label: "Pay deposit in cash at the SiamEZ Bangkok office",
     },
   ],
 };

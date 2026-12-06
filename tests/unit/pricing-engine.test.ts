@@ -35,8 +35,8 @@ describe("pricing engine", () => {
         addonAddressCertificate: true,
       },
     });
-    expect(result.total).toBe(thbToSatang(4_500 + 1500 + 2500));
-    expect(result.addOnsTotal).toBe(thbToSatang(1500 + 2500));
+    expect(result.total).toBe(thbToSatang(4_500 + 1500 + 2000));
+    expect(result.addOnsTotal).toBe(thbToSatang(1500 + 2000));
   });
 
   it("prices conversion at 4,500 THB when the customer has a country license and residential certificate", () => {
@@ -63,8 +63,22 @@ describe("pricing engine", () => {
         vehicleType: "car",
       },
     });
-    expect(result.total).toBe(thbToSatang(4_500 + 2500));
-    expect(result.addOnsTotal).toBe(thbToSatang(2500));
+    expect(result.total).toBe(thbToSatang(4_500 + 2000));
+    expect(result.addOnsTotal).toBe(thbToSatang(2000));
+  });
+
+  it("charges two residential certificates when both licenses need help", () => {
+    const result = calculateQuote({
+      config: driverLicensePricing,
+      requirements: {
+        hasForeignLicense: "yes",
+        residentialCertificate: "need_help",
+        fitToDrive: "yes",
+        vehicleType: "both",
+      },
+    });
+    expect(result.total).toBe(thbToSatang(4_500 + 4000));
+    expect(result.addOnsTotal).toBe(thbToSatang(4000));
   });
 
   it("applies conditional pricing (marriage foreign + translation)", () => {

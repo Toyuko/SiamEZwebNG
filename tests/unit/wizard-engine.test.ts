@@ -252,11 +252,13 @@ describe("specialty formData transforms", () => {
       name: "Ada",
       email: "ada@example.com",
       phone: "+66",
+      nationality: "Canadian",
       hasForeignLicense: "yes",
       residentialCertificate: "self",
       fitToDrive: "yes",
       vehicleType: "both",
       appointmentDate: "2026-08-10",
+      preferredTime: "morning",
     });
     const dl = payload.driverLicense as {
       category: string;
@@ -267,15 +269,43 @@ describe("specialty formData transforms", () => {
       depositPercent: number;
       hasForeignLicense: boolean;
       residentialCertificate: string;
+      nationality?: string;
+      preferredTime?: string;
     };
     expect(dl.category).toBe("conversion");
     expect(dl.hasForeignLicense).toBe(true);
     expect(dl.residentialCertificate).toBe("self");
+    expect(dl.nationality).toBe("Canadian");
+    expect(dl.preferredTime).toBe("morning");
     expect(dl.basePriceThb).toBe(4_500);
     expect(dl.totalThb).toBe(4_500);
     expect(dl.depositPercent).toBe(75);
     expect(dl.depositThb).toBe(3_375);
     expect(dl.remainingThb).toBe(1_125);
+  });
+
+  it("charges 4,000 THB for residential certificates when both licenses need help", () => {
+    const payload = buildDriverLicenseFormData({
+      name: "Ada",
+      email: "ada@example.com",
+      phone: "+66",
+      nationality: "German",
+      category: "conversion",
+      foreignLicenseCountry: "DE",
+      residentialCertificate: "need_help",
+      vehicleType: "both",
+      appointmentDate: "2026-08-10",
+    });
+    const dl = payload.driverLicense as {
+      addonsTotalThb: number;
+      totalThb: number;
+      foreignLicenseCountry?: string;
+      addons: { addressCertificate: boolean };
+    };
+    expect(dl.foreignLicenseCountry).toBe("DE");
+    expect(dl.addons.addressCertificate).toBe(true);
+    expect(dl.addonsTotalThb).toBe(4_000);
+    expect(dl.totalThb).toBe(8_500);
   });
 
   it("prices apply_new the same as conversion", () => {

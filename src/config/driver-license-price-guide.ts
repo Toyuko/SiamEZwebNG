@@ -5,7 +5,8 @@ export const DRIVER_LICENSE_PRICES = {
   idp: 4_500,
   renewal: { car: 4_500, bike: 4_500, both: 4_500 },
   addons: {
-    residentialCertificate: 2_500,
+    /** Per license paper — DLT requires separate certificates for car and bike. */
+    residentialCertificate: 2_000,
     translationLetter: 1_500,
     bookingOnly: 1_500,
     lostLicenseAddressUpdate: 1_500,
@@ -66,7 +67,14 @@ export function buildDriverLicensePriceGuideSections(
     ],
     additionalTitle: "Additional",
     additionalRows: [
-      { label: "Residential certificate", price: fmt(addons.residentialCertificate) },
+      {
+        label: "Residential certificate (per license)",
+        price: fmt(addons.residentialCertificate),
+      },
+      {
+        label: "Residential certificate (car + bike)",
+        price: fmt(addons.residentialCertificate * 2),
+      },
       { label: "Translation letter", price: fmt(addons.translationLetter) },
       { label: "Booking only", price: fmt(addons.bookingOnly) },
       { label: "Lost license / address update", price: fmt(addons.lostLicenseAddressUpdate) },

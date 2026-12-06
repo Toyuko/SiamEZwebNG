@@ -1,4 +1,5 @@
 import { DRIVER_LICENSE_PRICES } from "@/config/driver-license-price-guide";
+import { driverLicenseCountryOptions } from "@/config/driver-license-countries";
 import { normalizeDriverLicenseRequirements } from "@/lib/driver-license-booking";
 import type { WizardFieldConfig } from "@/config/wizards/types";
 import type { ServicePricingConfig } from "@/lib/pricing/types";
@@ -17,10 +18,24 @@ export const driverLicenseQuoteQuestions: WizardFieldConfig[] = [
     ],
   },
   {
+    name: "vehicleType",
+    type: "select",
+    label: "Which license do you need?",
+    required: true,
+    presentation: "cards",
+    showWhen: { field: "category", notEquals: "idp" },
+    options: [
+      { value: "car", label: "Car", description: "Private car license" },
+      { value: "bike", label: "Motorcycle", description: "Motorbike license" },
+      { value: "both", label: "Both", description: "Car and motorcycle" },
+    ],
+  },
+  {
     name: "residentialCertificate",
     type: "select",
     label: "Residential certificate",
-    description: "From your embassy or immigration — required for most applications.",
+    description:
+      "From your embassy or immigration — required for most applications. DLT needs a separate paper for each license type.",
     required: true,
     presentation: "cards",
     showWhen: { field: "category", notEquals: "idp" },
@@ -33,7 +48,7 @@ export const driverLicenseQuoteQuestions: WizardFieldConfig[] = [
       {
         value: "need_help",
         label: "Help me get one",
-        description: "+฿2,500 add-on",
+        description: "+฿2,000 per license (฿4,000 for both)",
       },
     ],
   },
@@ -50,19 +65,6 @@ export const driverLicenseQuoteQuestions: WizardFieldConfig[] = [
       { value: "no", label: "No / not sure" },
     ],
   },
-  {
-    name: "vehicleType",
-    type: "select",
-    label: "Which license do you need?",
-    required: true,
-    presentation: "cards",
-    showWhen: { field: "category", notEquals: "idp" },
-    options: [
-      { value: "car", label: "Car", description: "Private car license" },
-      { value: "bike", label: "Motorcycle", description: "Motorbike license" },
-      { value: "both", label: "Both", description: "Car and motorcycle" },
-    ],
-  },
 ];
 
 /** Driver's license — mirrors src/lib/driver-license-booking.ts amounts (THB). */
@@ -72,7 +74,7 @@ export const driverLicensePricing: ServicePricingConfig = {
   validityDays: 14,
   normalizeRequirements: normalizeDriverLicenseRequirements,
   conciergeHint:
-    "Ask each quote question in turn: valid foreign license, residential certificate (self vs we help), fitness/eyesight, and car vs motorcycle vs both. Conversion, renewal, and IDP are 4,500 THB. New license is bike 10,000 / car 15,000 / both 20,000 THB. Deposit is 75% now and 25% after they get the license. Never invent prices.",
+    "Ask each quote question in turn: valid foreign license, car vs motorcycle vs both, residential certificate (self vs we help — ฿2,000 per license / ฿4,000 for both), fitness/eyesight, and nationality. For foreign conversion also ask which country issued the license; translation letter (+฿1,500) is only for conversion and should be selected automatically for non-English-speaking countries. Conversion, renewal, and IDP are 4,500 THB. New license is bike 10,000 / car 15,000 / both 20,000 THB. Deposit is 75% now and 25% after they get the license. Never invent prices.",
   questions: [
     {
       name: "category",
@@ -88,15 +90,26 @@ export const driverLicensePricing: ServicePricingConfig = {
     },
     ...driverLicenseQuoteQuestions,
     {
+      name: "foreignLicenseCountry",
+      type: "select",
+      label: "Which country issued your foreign license?",
+      required: true,
+      presentation: "native",
+      showWhen: { field: "category", equals: "conversion" },
+      options: driverLicenseCountryOptions(),
+    },
+    {
       name: "nationality",
       type: "text",
       label: "Nationality",
-      required: false,
+      required: true,
+      placeholder: "e.g. Canadian",
     },
     {
       name: "addonTranslationLetter",
       type: "checkbox",
       label: "Translation letter (+฿1,500)",
+      showWhen: { field: "category", equals: "conversion" },
     },
   ],
   rules: [
@@ -227,13 +240,21 @@ export const driverLicensePricing: ServicePricingConfig = {
       label: "Translation letter",
       category: "addon",
       amountThb: DRIVER_LICENSE_PRICES.addons.translationLetter,
-      when: { field: "addonTranslationLetter", truthy: true },
+      when: {
+        and: [
+          { field: "category", equals: "conversion" },
+          { field: "addonTranslationLetter", truthy: true },
+        ],
+      },
     },
     {
       id: "address-certificate",
       label: "Residential certificate",
       category: "addon",
-      amountThb: DRIVER_LICENSE_PRICES.addons.residentialCertificate,
+      perUnit: {
+        field: "residentialCertificateQty",
+        amountThb: DRIVER_LICENSE_PRICES.addons.residentialCertificate,
+      },
       when: {
         or: [
           { field: "addonAddressCertificate", truthy: true },

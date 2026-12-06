@@ -1,4 +1,5 @@
 import { DRIVER_LICENSE_PRICES } from "@/config/driver-license-price-guide";
+import { isThaiPublicHolidayYmd } from "@/config/thai-public-holidays";
 
 export type LicenseServiceCategory = "conversion" | "renewal" | "apply_new" | "idp";
 export type LicenseVehicleType = "bike" | "car" | "both";
@@ -19,6 +20,19 @@ export function isNoAnswer(value: unknown): boolean {
   return value === false || value === "no" || value === "false";
 }
 
+/** DLT needs a separate residential certificate paper per license type. */
+export function residentialCertificateQty(
+  vehicle: LicenseVehicleType | null | undefined
+): number {
+  return vehicle === "both" ? 2 : 1;
+}
+
+export function computeResidentialCertificateThb(
+  vehicle: LicenseVehicleType | null | undefined
+): number {
+  return DRIVER_LICENSE_PRICES.addons.residentialCertificate * residentialCertificateQty(vehicle);
+}
+
 /**
  * Fill category / residential add-on from the quote questions so pricing rules
  * and nested booking payloads stay consistent.
@@ -32,11 +46,28 @@ export function normalizeDriverLicenseRequirements(
     if (isYesAnswer(next.hasForeignLicense)) next.category = "conversion";
     else if (isNoAnswer(next.hasForeignLicense)) next.category = "apply_new";
   }
+
+  const effectiveCategory = next.category;
+  const vehicle =
+    effectiveCategory === "idp"
+      ? null
+      : ((next.vehicleType as LicenseVehicleType | undefined) ?? null);
+
   if (next.residentialCertificate === "need_help") {
     next.addonAddressCertificate = true;
+    next.residentialCertificateQty = residentialCertificateQty(vehicle);
   } else if (next.residentialCertificate === "self") {
     next.addonAddressCertificate = false;
+    next.residentialCertificateQty = 0;
+  } else if (next.addonAddressCertificate) {
+    next.residentialCertificateQty = residentialCertificateQty(vehicle);
   }
+
+  // Translation letter is only offered for foreign-license conversion.
+  if (effectiveCategory !== "conversion") {
+    next.addonTranslationLetter = false;
+  }
+
   return next;
 }
 
@@ -63,10 +94,13 @@ export type LicenseAddons = {
   addressCertificate: boolean;
 };
 
-export function computeAddonsTotalThb(addons: LicenseAddons): number {
+export function computeAddonsTotalThb(
+  addons: LicenseAddons,
+  vehicle?: LicenseVehicleType | null
+): number {
   let t = 0;
   if (addons.translationLetter) t += DRIVER_LICENSE_PRICES.addons.translationLetter;
-  if (addons.addressCertificate) t += DRIVER_LICENSE_PRICES.addons.residentialCertificate;
+  if (addons.addressCertificate) t += computeResidentialCertificateThb(vehicle);
   return t;
 }
 
@@ -75,18 +109,26 @@ function isWeekend(d: Date): boolean {
   return day === 0 || day === 6;
 }
 
-/** First selectable weekday on or after (today + 3 calendar days), local time. */
-export function getMinimumAppointmentDateString(): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + 3);
-  while (isWeekend(d)) {
-    d.setDate(d.getDate() + 1);
-  }
+function toYmd(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function isClosedBusinessDay(d: Date): boolean {
+  return isWeekend(d) || isThaiPublicHolidayYmd(toYmd(d));
+}
+
+/** First selectable business day on or after (today + 3 calendar days), local time. */
+export function getMinimumAppointmentDateString(): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 3);
+  while (isClosedBusinessDay(d)) {
+    d.setDate(d.getDate() + 1);
+  }
+  return toYmd(d);
 }
 
 export function parseLocalDate(dateStr: string): Date | null {
@@ -106,29 +148,50 @@ export function isWeekendYmd(dateStr: string): boolean {
   return d ? isWeekend(d) : false;
 }
 
+/** True when `YYYY-MM-DD` is a weekend or Thai public holiday. */
+export function isClosedAppointmentYmd(dateStr: string): boolean {
+  const d = parseLocalDate(dateStr);
+  if (!d) return false;
+  return isClosedBusinessDay(d);
+}
+
 /**
  * Advance a local `YYYY-MM-DD` to the next weekday if it falls on a weekend.
  * Returns null for invalid input.
  */
 export function toNearestWeekdayYmd(dateStr: string): string | null {
+  return toNearestBusinessDayYmd(dateStr);
+}
+
+/**
+ * Advance a local `YYYY-MM-DD` to the next open business day (skips weekends
+ * and Thai public holidays). Returns null for invalid input.
+ */
+export function toNearestBusinessDayYmd(dateStr: string): string | null {
   const d = parseLocalDate(dateStr);
   if (!d) return null;
-  while (isWeekend(d)) {
+  while (isClosedBusinessDay(d)) {
     d.setDate(d.getDate() + 1);
   }
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return toYmd(d);
 }
+
+export type DriverLicenseAppointmentDateError =
+  | "ok"
+  | "required"
+  | "weekend"
+  | "holiday"
+  | "too_soon";
 
 export function isValidDriverLicenseAppointmentDate(
   dateStr: string,
   minYmd: string
-): "ok" | "required" | "weekend" | "too_soon" {
+): DriverLicenseAppointmentDateError {
   if (!dateStr.trim()) return "required";
   const picked = parseLocalDate(dateStr);
-  if (!picked || isWeekend(picked)) return "weekend";
+  if (!picked) return "weekend";
+  if (isWeekend(picked)) return "weekend";
+  if (isThaiPublicHolidayYmd(dateStr)) return "holiday";
   const min = parseLocalDate(minYmd);
   if (!min) return "too_soon";
   if (picked < min) return "too_soon";

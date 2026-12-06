@@ -44,6 +44,10 @@ export function BookingSideSummary({
     typeof values.appointmentDate === "string" && values.appointmentDate
       ? values.appointmentDate
       : null;
+  const preferredTime = labelFor(values.preferredTime, {
+    morning: "Morning (09:00–12:00)",
+    afternoon: "Afternoon (13:00–16:00)",
+  });
 
   const plan = quote?.paymentPlan;
   const dueNow =
@@ -78,6 +82,12 @@ export function BookingSideSummary({
             <div>
               <dt className="text-[#64748B]">Preferred date</dt>
               <dd className="font-medium text-siam-ink">{appointment}</dd>
+            </div>
+          ) : null}
+          {preferredTime ? (
+            <div>
+              <dt className="text-[#64748B]">Preferred time</dt>
+              <dd className="font-medium text-siam-ink">{preferredTime}</dd>
             </div>
           ) : null}
         </dl>
