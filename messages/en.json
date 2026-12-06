@@ -767,6 +767,11 @@
     "premiumService": "PREMIUM SERVICE",
     "marriageHelpBlurb": "Our marriage registration specialists are ready to answer your questions.",
     "vehicleRegistrationHelpBlurb": "We pick up your car or motorcycle at home, go to the DLT on your behalf, and return it when registration is done.",
+    "defaultHelpBlurb": "Our bilingual Bangkok team is ready to answer your questions on LINE, WhatsApp, or phone.",
+    "driverLicenseHelpBlurb": "Ask about conversion, renewal, new licences, IDP, or residential certificate add-ons before you book.",
+    "translationHelpBlurb": "Tell us which office needs the translation — we can coordinate certified translation and MFA legalization when required.",
+    "policeClearanceHelpBlurb": "Share your passport and visa details and we will confirm the police clearance checklist and timeline.",
+    "vehicleFinderHelpBlurb": "Buying or selling? Send your budget or vehicle details and we will outline the next step.",
     "marriageRegistration": {
       "packagesTitle": "Packages & pricing",
       "packagesIntro": "Choose the level of support that fits your needs. All packages include expert guidance and support throughout your journey.",

@@ -111,9 +111,23 @@ export default async function DirectoryPage({
           ]),
         ]}
       />
-      <header className="mb-6 space-y-2">
+      <header className="mb-6 space-y-3">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{copy.brand}</h1>
         <p className="max-w-2xl text-sm text-muted-foreground md:text-base">{copy.subtitle}</p>
+        <nav aria-label={locale === "th" ? "บริการที่เกี่ยวข้อง" : "Related SiamEZ services"} className="flex flex-wrap gap-2 text-sm">
+          <Link href="/services/driver-license" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "ใบขับขี่" : "Driver's licence"}
+          </Link>
+          <Link href="/services/marriage-registration" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "จดทะเบียนสมรส" : "Marriage registration"}
+          </Link>
+          <Link href="/services/translation-services" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "แปลเอกสาร" : "Certified translation"}
+          </Link>
+          <Link href="/services/vehicle-registration" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "จดทะเบียนรถ" : "Vehicle registration"}
+          </Link>
+        </nav>
       </header>
       <form className="space-y-4" method="get">
         <SearchBox defaultValue={query.q} placeholder={copy.searchPlaceholder} label={copy.search} />
