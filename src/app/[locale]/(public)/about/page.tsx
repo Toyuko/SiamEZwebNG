@@ -4,7 +4,10 @@ import { PageHero } from "@/components/sections/PageHero";
 import { WhyChooseSection } from "@/components/sections/WhyChooseSection";
 import { DisclaimerBanner } from "@/components/sections/DisclaimerBanner";
 import { CoverageSection } from "@/components/seo/CoverageSection";
+import { JsonLdScript } from "@/components/seo/JsonLd";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { breadcrumbListJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
+import { canonicalUrl } from "@/lib/seo/urls";
 import { Link } from "@/i18n/navigation";
 import { site } from "@/config/site";
 import { serviceDisplayNames, serviceSlugs } from "@/config/services";
@@ -41,6 +44,20 @@ export default async function AboutPage({
 
   return (
     <>
+      <JsonLdScript
+        data={[
+          webPageJsonLd({
+            url: canonicalUrl(locale, "/about"),
+            name: t("metaTitle"),
+            description: t("metaDescription"),
+            locale,
+          }),
+          breadcrumbListJsonLd([
+            { name: tCommon("home"), url: canonicalUrl(locale, "") },
+            { name: t("title"), url: canonicalUrl(locale, "/about") },
+          ]),
+        ]}
+      />
       <PageHero
         title={t("title")}
         description={t("description")}

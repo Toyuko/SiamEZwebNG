@@ -25,11 +25,11 @@ const STATIC_PATHS = [
   "/partner",
   "/terms",
   "/privacy",
-  "/delete-account",
   "/refund",
   "/vehicle",
   "/vehicle/buy",
   "/vehicle/sell",
+  "/driving-licence/apply",
 ] as const;
 
 function sitemapEntry(
@@ -117,6 +117,51 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch (error) {
     console.warn("sitemap: office directory URLs skipped:", error);
+  }
+
+  try {
+    const freelancers = await prisma.freelancerProfile.findMany({
+      where: { isPublic: true, slug: { not: null } },
+      select: { slug: true, updatedAt: true },
+      take: 500,
+    });
+    for (const locale of routing.locales) {
+      for (const profile of freelancers) {
+        if (!profile.slug) continue;
+        entries.push(
+          sitemapEntry(locale, `/freelancers/${profile.slug}`, {
+            lastModified: profile.updatedAt,
+            changeFrequency: "weekly",
+            priority: 0.55,
+          })
+        );
+      }
+    }
+  } catch (error) {
+    console.warn("sitemap: freelancer profile URLs skipped:", error);
+  }
+
+  try {
+    const companies = await prisma.company.findMany({
+      where: {
+        OR: [{ description: { not: null } }, { jobPostings: { some: { status: "OPEN" } } }],
+      },
+      select: { slug: true, updatedAt: true },
+      take: 500,
+    });
+    for (const locale of routing.locales) {
+      for (const company of companies) {
+        entries.push(
+          sitemapEntry(locale, `/companies/${company.slug}`, {
+            lastModified: company.updatedAt,
+            changeFrequency: "weekly",
+            priority: 0.55,
+          })
+        );
+      }
+    }
+  } catch (error) {
+    console.warn("sitemap: company profile URLs skipped:", error);
   }
 
   return entries;

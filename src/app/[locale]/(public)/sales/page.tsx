@@ -21,12 +21,20 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  const isThai = locale === "th";
   return buildPageMetadata({
     locale,
     path: "/sales",
-    title: "Vehicles for Sale in Thailand",
-    description:
-      "Browse vehicles for sale in Thailand. SiamEZ also helps with buying, selling, paperwork, and vehicle registration.",
+    title: isThai ? "รถยนต์และมอเตอร์ไซค์ขายในประเทศไทย" : "Vehicles for Sale in Thailand",
+    description: isThai
+      ? "ดูรถขายในไทยกับ SiamEZ — ช่วยซื้อ ขาย เอกสาร และจดทะเบียนรถสำหรับชาวต่างชาติ"
+      : "Browse cars and motorcycles for sale in Thailand. SiamEZ also helps foreigners with buying, selling, paperwork, and vehicle registration.",
+    keywords: [
+      "Buy a motorcycle in Thailand as a foreigner",
+      "Sell motorcycle Thailand",
+      "Motorcycle registration Thailand",
+      "Vehicles for sale Thailand",
+    ],
   });
 }
 

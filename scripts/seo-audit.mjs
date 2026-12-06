@@ -26,10 +26,39 @@ const PUBLIC_PATHS = [
   "/en/contact",
   "/en/privacy",
   "/en/terms",
+  "/en/directory",
+  "/en/driving-licence/apply",
+  "/en/sales",
+  "/en/partner",
   "/th",
+  "/th/services",
+  "/th/services/driver-license",
+  "/th/about",
+  "/th/contact",
+  "/th/directory",
 ];
 
-const PRIVATE_PATHS = ["/en/login", "/en/portal", "/en/admin", "/en/book/driver-license"];
+const PRIVATE_PATHS = [
+  "/en/login",
+  "/en/portal",
+  "/en/admin",
+  "/en/book/driver-license",
+  "/en/calendar",
+  "/en/directory/favorites",
+  "/en/directory/suggest",
+];
+
+const ROBOTS_DISALLOW_SNIPPETS = [
+  "/admin",
+  "/portal",
+  "/api/",
+  "/book/",
+  "/login",
+  "/licence-upload",
+  "/driving-licence/track",
+  "/directory/favorites",
+  "/calendar",
+];
 
 function fail(message) {
   console.error(`FAIL  ${message}`);
@@ -59,7 +88,7 @@ async function main() {
       fail("robots.txt missing Sitemap");
       errors += 1;
     }
-    for (const disallowed of ["/admin", "/portal", "/api/", "/book/", "/login"]) {
+    for (const disallowed of ROBOTS_DISALLOW_SNIPPETS) {
       if (!robots.text.includes(disallowed)) {
         fail(`robots.txt should disallow ${disallowed}`);
         errors += 1;
@@ -81,6 +110,14 @@ async function main() {
       fail("sitemap missing driver-license URL");
       errors += 1;
     }
+    if (!sitemap.text.includes("/en/driving-licence/apply")) {
+      fail("sitemap missing driving-licence apply URL");
+      errors += 1;
+    }
+    if (sitemap.text.includes("/delete-account")) {
+      fail("sitemap should not include delete-account utility page");
+      errors += 1;
+    }
   }
 
   const titles = new Map();
@@ -96,6 +133,7 @@ async function main() {
     const title = text.match(/<title>([^<]+)<\/title>/i)?.[1]?.trim();
     const description = text.match(/name="description"\s+content="([^"]+)"/i)?.[1];
     const canonical = text.match(/rel="canonical"\s+href="([^"]+)"/i)?.[1];
+    const hreflang = (text.match(/hreflang="[^"]+"/gi) || []).length;
     const h1Count = (text.match(/<h1[\s>]/gi) || []).length;
     const jsonLd = text.includes("application/ld+json");
 
@@ -105,6 +143,10 @@ async function main() {
     } else {
       if (titles.has(title)) fail(`${path} duplicate title with ${titles.get(title)}`);
       titles.set(title, path);
+      if (/\|\s*SiamEZ\s*\|\s*SiamEZ/i.test(title)) {
+        fail(`${path} double brand suffix in title: ${title}`);
+        errors += 1;
+      }
     }
     if (!description) {
       fail(`${path} missing meta description`);
@@ -117,6 +159,10 @@ async function main() {
     }
     if (!canonical) {
       fail(`${path} missing canonical`);
+      errors += 1;
+    }
+    if (hreflang < 2) {
+      fail(`${path} missing hreflang alternates`);
       errors += 1;
     }
     if (h1Count !== 1) {
@@ -135,6 +181,10 @@ async function main() {
     const robotsMeta = text.match(/name="robots"\s+content="([^"]+)"/i)?.[1] ?? "";
     if (res.status === 404) {
       ok(`${path} 404`);
+      continue;
+    }
+    if (res.status === 307 || res.status === 302 || res.status === 303) {
+      ok(`${path} redirect ${res.status}`);
       continue;
     }
     if (!/noindex/i.test(robotsMeta) && res.ok) {

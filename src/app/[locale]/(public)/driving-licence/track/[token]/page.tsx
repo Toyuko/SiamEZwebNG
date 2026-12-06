@@ -2,8 +2,24 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { LicenceTrackClient } from "@/components/licence/LicenceTrackClient";
 import { getByAccessToken } from "@/lib/licence-verification/service";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string; token: string }>;
+}) {
+  const { locale, token } = await params;
+  return buildPageMetadata({
+    locale,
+    path: `/driving-licence/track/${token}`,
+    title: "Driving licence application status",
+    description: "Private status page for your SiamEZ driving licence application.",
+    noindex: true,
+  });
+}
 
 export default async function LicenceTrackPage({
   params,

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { serviceSlugs } from "@/config/services";
+import { PRIVATE_PATHS } from "@/app/robots";
 import { canonicalUrl, languageAlternates, normalizePath } from "@/lib/seo/urls";
 import { getServiceSeo, serviceSeoBySlug } from "@/lib/seo/service-seo";
 import { faqPageJsonLd, localBusinessJsonLd, organizationJsonLd } from "@/lib/seo/jsonld";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
 describe("SEO URL helpers", () => {
   it("builds locale canonical URLs without trailing slashes", () => {
@@ -64,5 +66,53 @@ describe("structured data", () => {
     expect(faqPageJsonLd([])).toBeNull();
     const json = faqPageJsonLd([{ question: "Q?", answer: "A." }]);
     expect(json?.["@type"]).toBe("FAQPage");
+  });
+});
+
+describe("robots private paths", () => {
+  it("disallows tokenised and utility routes", () => {
+    const joined = PRIVATE_PATHS.join("\n");
+    expect(joined).toContain("/licence-upload");
+    expect(joined).toContain("/driving-licence/track");
+    expect(joined).toContain("/directory/favorites");
+    expect(joined).toContain("/directory/suggest");
+    expect(joined).toContain("/jobs/");
+    expect(joined).toContain("/calendar");
+  });
+});
+
+describe("buildPageMetadata", () => {
+  it("sets noindex and omits hreflang when requested", () => {
+    const meta = buildPageMetadata({
+      locale: "en",
+      path: "/calendar",
+      title: "Availability calendar",
+      description: "Private availability view",
+      noindex: true,
+    });
+    expect(meta.robots).toMatchObject({ index: false, follow: false });
+    expect(meta.alternates?.languages).toBeUndefined();
+    expect(String(meta.alternates?.canonical)).toMatch(/\/en\/calendar$/);
+  });
+
+  it("includes canonical and hreflang for indexable pages", () => {
+    const meta = buildPageMetadata({
+      locale: "th",
+      path: "/services/driver-license",
+      title: "ใบขับขี่",
+      description: "บริการใบขับขี่",
+    });
+    expect(meta.robots).toMatchObject({ index: true });
+    expect(meta.alternates?.languages?.en).toMatch(/\/en\/services\/driver-license$/);
+    expect(meta.alternates?.languages?.th).toMatch(/\/th\/services\/driver-license$/);
+    expect(meta.alternates?.languages?.["x-default"]).toMatch(/\/en\/services\/driver-license$/);
+  });
+});
+
+describe("service FAQ coverage", () => {
+  it("provides at least two FAQs for every service", () => {
+    for (const slug of serviceSlugs) {
+      expect(serviceSeoBySlug[slug].faqs.length).toBeGreaterThanOrEqual(2);
+    }
   });
 });

@@ -19,22 +19,29 @@ import { WEEKDAYS } from "@/lib/directory/hours";
 import { hasMapCoordinates } from "@/lib/directory/maps";
 import { officeActions } from "@/lib/directory/phone";
 import { provinceLabel } from "@/lib/directory/provinces";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ officeId: string }>;
+  params: Promise<{ officeId: string; locale: string }>;
 }): Promise<Metadata> {
-  const { officeId } = await params;
-  const locale = await getLocale();
+  const { officeId, locale: localeParam } = await params;
+  const locale = localeParam || (await getLocale());
   const office = await getDirectoryOffice(officeId);
   if (!office) return { title: "Office" };
   const title = locale === "th" ? office.nameTh || office.nameEn : office.nameEn || office.nameTh;
   const province = provinceLabel(office.provinceCode, locale);
-  return {
+  const description =
+    locale === "th"
+      ? `${title || "สำนักงาน"} · ${province}. ค้นหาที่อยู่ เบอร์โทร และแผนที่กับไดเรกทอรี SiamEZ`
+      : `${title || "Office"} · ${province}. Find address, phone, and map details in the SiamEZ office directory.`;
+  return buildPageMetadata({
+    locale,
+    path: `/directory/${office.slug || officeId}`,
     title: title || "Office",
-    description: [title, province].filter(Boolean).join(", "),
-  };
+    description,
+  });
 }
 
 export default async function OfficeDetailPage({

@@ -382,6 +382,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "รับ ประสานงานซ่อม ปรับปรุง และก่อสร้างสำหรับที่อยู่อาศัยและเชิงพาณิชย์ ส่งรูปและตารางเวลาที่ต้องการตอนจองเพื่อรับใบเสนอราคา",
         },
       },
+      {
+        question: {
+          en: "How does quoting work for repairs and renovations?",
+          th: "การเสนอราคาสำหรับซ่อมและปรับปรุงทำอย่างไร?",
+        },
+        answer: {
+          en: "Share photos, approximate measurements, and access notes. We confirm scope with a trusted trade, then send a quote before work starts. Materials and government permits (if required) are listed separately.",
+          th: "ส่งรูป ขนาดโดยประมาณ และเงื่อนไขการเข้าถึง เราตรวจขอบเขตกับช่างที่ไว้ใจได้แล้วส่งใบเสนอราคาก่อนเริ่มงาน วัสดุและใบอนุญาต (ถ้ามี) แยกต่างหาก",
+        },
+      },
     ],
   },
   "real-estate-services": {
@@ -415,6 +425,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
         answer: {
           en: "SiamEZ helps foreigners buy, sell, rent, or invest. Ownership rules depend on the property type (for example condo vs land). We review your goal, budget, and area, then outline a safe next step.",
           th: "SiamEZ ช่วยชาวต่างชาติซื้อ ขาย เช่า หรือลงทุน กฎการถือครองขึ้นกับประเภททรัพย์ (เช่น คอนโดกับที่ดิน) เราดูเป้าหมาย งบ และพื้นที่ แล้วสรุปขั้นตอนที่ปลอดภัย",
+        },
+      },
+      {
+        question: {
+          en: "Can I browse Thailand property listings before booking?",
+          th: "ดูประกาศอสังหาในไทยก่อนจองได้หรือไม่?",
+        },
+        answer: {
+          en: "Yes. Browse live listings on our real estate page, then book a consultation when you want viewings, paperwork help, or investment advice.",
+          th: "ได้ ดูประกาศบนหน้ารายการอสังหา แล้วจองคำปรึกษาเมื่อต้องการดูห้อง ช่วยเอกสาร หรือคำแนะนำการลงทุน",
         },
       },
     ],
@@ -502,6 +522,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "ได้ แจ้งเที่ยวบิน จุดรับ-ส่ง วันที่ และจำนวนผู้โดยสาร การจองวันเดียวมีบ่อยสำหรับเส้นทางกรุงเทพฯ",
         },
       },
+      {
+        question: {
+          en: "Do you offer inter-city transportation in Thailand?",
+          th: "มีบริการเดินทางระหว่างจังหวัดในไทยหรือไม่?",
+        },
+        answer: {
+          en: "Yes. Inter-city trips can be arranged when you share pickup, drop-off, date, and passenger count. We confirm vehicle type and timing before you travel.",
+          th: "มี จัดเดินทางต่างจังหวัดได้เมื่อแจ้งจุดรับ-ส่ง วันที่ และจำนวนผู้โดยสาร เรายืนยันประเภทรถและเวลาเดินทางก่อนออกเดินทาง",
+        },
+      },
     ],
   },
   "private-driver-service": {
@@ -534,6 +564,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "รายชั่วโมง รายวัน และรายเดือน หลังปรึกษาสั้นๆ เราจัดคนขับที่คุ้นเส้นทางและประเภทรถที่คุณต้องการ",
         },
       },
+      {
+        question: {
+          en: "Is the private driver service available outside Bangkok?",
+          th: "บริการคนขับส่วนตัวใช้ต่างจังหวัดได้หรือไม่?",
+        },
+        answer: {
+          en: "The service is primarily Bangkok-based. Out-of-town days can be arranged when you share the schedule, destinations, and overnight needs in advance.",
+          th: "บริการหลักอยู่ในกรุงเทพฯ วันต่างจังหวัดจัดได้เมื่อแจ้งตาราง จุดหมาย และความต้องการค้างคืนล่วงหน้า",
+        },
+      },
     ],
   },
   "event-planning-venue-services": {
@@ -564,6 +604,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
         answer: {
           en: "In Bangkok, in partnership with The Red Door Bkk. Share your event date, guest count, and style when you book.",
           th: "ในกรุงเทพฯ ร่วมกับ The Red Door Bkk แจ้งวันงาน จำนวนแขก และสไตล์ตอนจอง",
+        },
+      },
+      {
+        question: {
+          en: "What kinds of events can SiamEZ help plan?",
+          th: "SiamEZ ช่วยจัดงานประเภทใดได้บ้าง?",
+        },
+        answer: {
+          en: "Corporate gatherings, private celebrations, and VIP venue bookings. Tell us the date, guest count, and atmosphere you want when you enquire.",
+          th: "งานองค์กร งานฉลองส่วนตัว และการจองสถานที่ VIP แจ้งวันงาน จำนวนแขก และบรรยากาศที่ต้องการเมื่อสอบถาม",
         },
       },
     ],

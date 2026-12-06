@@ -1124,7 +1124,9 @@ export default async function ServiceDetailPage({
               overview={
                 <div className="space-y-8">
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Service Overview</h2>
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                      {locale === "th" ? "ภาพรวมบริการ" : "Service Overview"}
+                    </h2>
                     <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-gray-700 dark:text-gray-300">
                       {content.overview}
                     </p>
@@ -1157,9 +1159,13 @@ export default async function ServiceDetailPage({
                   {content.pricingSections && content.pricingSections.length > 0 ? (
                     <div className="space-y-10 border-t border-gray-200 pt-10 dark:border-gray-700">
                       <div>
-                        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Service fees</h2>
+                        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                          {locale === "th" ? "ค่าบริการ" : "Service fees"}
+                        </h2>
                         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                          Transparent service rates. DLT government fees are separate.
+                          {locale === "th"
+                            ? "อัตราค่าบริการชัดเจน ค่าธรรมเนียมหน่วยงานราชการคิดแยก"
+                            : "Transparent service rates. DLT government fees are separate."}
                         </p>
                       </div>
                       {content.pricingSections.map((section, sIdx) => (
