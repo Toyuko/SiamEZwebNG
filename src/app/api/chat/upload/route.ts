@@ -3,6 +3,7 @@ import { put } from "@vercel/blob";
 import { ok, fail } from "@/lib/api-response";
 import { resolveApiUserId } from "@/lib/auth/resolveApiUserId";
 import { getJobChatParticipant } from "@/data-access/job-chat";
+import { CONTENT_MISMATCH_ERROR, fileContentMatches } from "@/lib/security/magic-bytes";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -49,6 +50,10 @@ export async function POST(request: NextRequest) {
 
     if (file.type && !ALLOWED_TYPES.has(file.type)) {
       return fail("Unsupported file type", 400);
+    }
+
+    if (!(await fileContentMatches(file, "document"))) {
+      return fail(CONTENT_MISMATCH_ERROR, 400);
     }
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");

@@ -84,3 +84,18 @@ export async function sniffFileHead(file: File): Promise<SniffedKind> {
   const buf = await file.slice(0, 16).arrayBuffer();
   return sniffMagicBytes(new Uint8Array(buf));
 }
+
+/** User-safe error message when the file's real content is not an allowed kind. */
+export const CONTENT_MISMATCH_ERROR = "File content does not match an allowed type (PDF or image).";
+
+/**
+ * True when the file's leading bytes match an allowed kind for `purpose`.
+ * Use after any MIME/extension check: browser-declared types and filenames are
+ * attacker-controlled (audit 2026-12, finding SEC-06).
+ */
+export async function fileContentMatches(
+  file: File,
+  purpose: "image" | "document" | "media"
+): Promise<boolean> {
+  return isAllowedUploadKind(await sniffFileHead(file), purpose);
+}

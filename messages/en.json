@@ -100,7 +100,8 @@
     "backToServicesLink": "Back to services",
     "submitRequest": "Submit Request",
     "goToClientPortal": "Go to Client Portal",
-    "language": "Language"
+    "language": "Language",
+    "skipToContent": "Skip to main content"
   },
   "site": {
     "name": "SiamEZ",
@@ -1783,7 +1784,9 @@
     "sidebarAsk": {
       "title": "Need help? Ask SiamEZ",
       "subtitle": "Get quick answers about bookings and services"
-    }
+    },
+    "guestClaimPending": "We found {count, plural, one {# earlier booking} other {# earlier bookings}} made with your email. Check your inbox and confirm to add {count, plural, one {it} other {them}} to your account.",
+    "guestClaimDone": "{count, plural, =0 {Your email is confirmed.} one {# earlier booking was added to your account.} other {# earlier bookings were added to your account.}}"
   },
   "workflows": {
     "pageTitle": "Workflows",

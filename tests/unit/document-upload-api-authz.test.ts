@@ -43,7 +43,7 @@ describe("POST /api/documents/upload ownership", () => {
     mockedGetApiUser.mockResolvedValue({ userId: "cust_1", role: "customer" });
     mockedAssert.mockRejectedValue(new Error("Forbidden"));
 
-    const file = new File([new Uint8Array([1, 2, 3])], "passport.pdf", {
+    const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])], "passport.pdf", {
       type: "application/pdf",
     });
     const res = await POST(formRequest({ caseId: "case_other", file }));
@@ -60,7 +60,7 @@ describe("POST /api/documents/upload ownership", () => {
     mockedAssert.mockResolvedValue(undefined);
     mockedUpload.mockResolvedValue({ id: "doc_1" } as never);
 
-    const file = new File([new Uint8Array([1, 2, 3])], "passport.pdf", {
+    const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])], "passport.pdf", {
       type: "application/pdf",
     });
     const res = await POST(formRequest({ caseId: "case_1", file }));
@@ -76,7 +76,7 @@ describe("POST /api/documents/upload ownership", () => {
     mockedGetApiUser.mockResolvedValue({ userId: "cust_1", role: "customer" });
     mockedUpload.mockResolvedValue({ id: "doc_2" } as never);
 
-    const file = new File([new Uint8Array([1, 2, 3])], "passport.pdf", {
+    const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])], "passport.pdf", {
       type: "application/pdf",
     });
     const res = await POST(formRequest({ file }));

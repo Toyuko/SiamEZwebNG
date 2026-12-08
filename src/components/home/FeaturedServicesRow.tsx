@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
+import { cardImageSrc } from "@/lib/images/optimized";
 
 export type FeaturedServiceCard = {
   slug: string;
@@ -55,7 +56,7 @@ export function FeaturedServicesRow({
               <div className="relative h-36 w-full bg-siam-surface">
                 {service.thumbnailImage ? (
                   <Image
-                    src={service.thumbnailImage}
+                    src={cardImageSrc(service.thumbnailImage)}
                     alt=""
                     fill
                     sizes="(max-width: 640px) 100vw, 40vw"

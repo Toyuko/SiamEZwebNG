@@ -281,7 +281,7 @@ export function AdminSidebar({
     >
       <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
         <Image
-          src="/images/logo.png"
+          src="/images/logo-240.webp"
           alt="SiamEZ"
           width={32}
           height={32}

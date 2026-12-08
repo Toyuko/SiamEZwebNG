@@ -46,12 +46,24 @@ function isDrivingLicenseRelated(serviceName: string | null | undefined, slug?: 
   );
 }
 
+/** Non-negative integer from a query param, or null (bounded to avoid silly values). */
+function countParam(value: string | string[] | undefined): number | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (raw == null || !/^d{1,3}$/.test(raw)) return null;
+  return Number(raw);
+}
+
 export default async function PortalDashboardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
+  const query = await searchParams;
+  const claimedCount = countParam(query.claimed);
+  const pendingClaimCount = countParam(query.bookingsPending);
   setRequestLocale(locale);
   const session = await requireAuth();
 
@@ -172,6 +184,16 @@ export default async function PortalDashboardPage({
 
   return (
     <div className="mx-auto max-w-5xl">
+      {claimedCount != null || (pendingClaimCount ?? 0) > 0 ? (
+        <p
+          role="status"
+          className="mb-4 rounded-xl border border-siam-blue/20 bg-siam-blue/5 px-4 py-3 text-sm text-gray-800 dark:border-siam-blue-light/30 dark:bg-siam-blue/20 dark:text-gray-100"
+        >
+          {claimedCount != null
+            ? t("guestClaimDone", { count: claimedCount })
+            : t("guestClaimPending", { count: pendingClaimCount ?? 0 })}
+        </p>
+      ) : null}
       <WelcomeSection
         title={t("welcome.title", { name: firstName })}
         subtitle={t("welcome.subtitle")}

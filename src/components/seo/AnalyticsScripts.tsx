@@ -1,6 +1,15 @@
 import Script from "next/script";
 import { getGtmId } from "@/lib/gtm";
 
+/**
+ * Pages whose URL path contains a secret access token (licence upload links,
+ * licence tracking links, saved job links). Third-party tags must not load there,
+ * or the token is sent to Google as page_location (audit 2026-12, finding PRIV-02).
+ * Kept as a source string because it is inlined into the GTM bootstrap script.
+ */
+export const TOKEN_PATH_PATTERN_SOURCE =
+  "^/(?:en|th)/(?:licence-upload|driving-licence/track|jobs/saved)/[^/]+";
+
 function envId(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value ? value : undefined;
@@ -25,7 +34,7 @@ export function AnalyticsScripts() {
       />
       {gtmId ? (
         <Script id="siamez-gtm" strategy="afterInteractive">
-          {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');`}
+          {`if(!new RegExp(${JSON.stringify(TOKEN_PATH_PATTERN_SOURCE)}).test(location.pathname))(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');`}
         </Script>
       ) : null}
       {!gtmId && gaId ? (
@@ -35,7 +44,7 @@ export function AnalyticsScripts() {
             strategy="afterInteractive"
           />
           <Script id="siamez-gtag" strategy="afterInteractive">
-            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');${adsId ? `gtag('config','${adsId}');` : ""}`}
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}if(!new RegExp(${JSON.stringify(TOKEN_PATH_PATTERN_SOURCE)}).test(location.pathname)){gtag('js',new Date());gtag('config','${gaId}');${adsId ? `gtag('config','${adsId}');` : ""}}`}
           </Script>
         </>
       ) : null}

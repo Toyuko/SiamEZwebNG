@@ -8,14 +8,6 @@ import { routing } from "./i18n/routing";
 const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
 const LOCALES = routing.locales;
 
-/** Matches /:locale/book/* or /:locale/checkout/* (booking gate) */
-function isBookingRoute(pathname: string): boolean {
-  const parts = pathname.split("/").filter(Boolean);
-  if (parts.length < 2) return false;
-  const [locale, segment] = parts;
-  return LOCALES.includes(locale as "en" | "th") && (segment === "book" || segment === "checkout");
-}
-
 /** Matches /:locale/portal/* (client portal) */
 function isPortalRoute(pathname: string): boolean {
   const parts = pathname.split("/").filter(Boolean);
@@ -114,6 +106,12 @@ export default async function middleware(request: NextRequest) {
   // Without this, next-intl can rewrite `/api/*` into `/:locale/api/*`,
   // which breaks endpoints like `/api/auth/login` for mobile clients.
   if (pathname.startsWith("/api/")) {
+    // Defense in depth: never forward a client-supplied identity header.
+    if (request.headers.has("x-api-user-id")) {
+      const headers = new Headers(request.headers);
+      headers.delete("x-api-user-id");
+      return NextResponse.next({ request: { headers } });
+    }
     return NextResponse.next();
   }
 

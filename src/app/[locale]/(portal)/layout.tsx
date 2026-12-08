@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { prisma } from "@/lib/db";
 import { PortalLayoutClient } from "./PortalLayoutClient";
+import { SkipLink } from "@/components/ui/skip-link";
 import { FirstRunOnboarding } from "@/components/auth/FirstRunOnboarding";
 import { getConciergeSettings } from "@/lib/concierge-settings";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -61,6 +62,8 @@ export default async function PortalLayout({
   const showConcierge = settings.enabled && flagEnabled;
 
   return (
+    <>
+    <SkipLink />
     <PortalLayoutClient user={session.user} showConcierge={showConcierge} showDirectory={directoryAccess.allowed}>
       {firstRunUser ? (
         <Suspense fallback={null}>
@@ -69,5 +72,6 @@ export default async function PortalLayout({
       ) : null}
       {children}
     </PortalLayoutClient>
+    </>
   );
 }

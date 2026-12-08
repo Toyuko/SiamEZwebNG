@@ -41,17 +41,29 @@ describe("getApiUser", () => {
     mockedFindUser.mockReset();
   });
 
-  it("uses cached x-api-user-id and loads role from DB", async () => {
+  it("never authenticates from a client-supplied x-api-user-id header (SEC-01)", async () => {
     mockedFindUser.mockResolvedValue({
-      id: "cached_user",
+      id: "victim_admin",
       active: true,
-      role: "customer",
+      role: "admin",
     } as never);
-    const user = await getApiUser(
-      requestWith({ "x-api-user-id": "cached_user" })
+    await expect(
+      getApiUser(requestWith({ "x-api-user-id": "victim_admin" }))
+    ).rejects.toThrow("Unauthorized");
+    expect(mockedFindUser).not.toHaveBeenCalled();
+  });
+
+  it("ignores x-api-user-id and uses the verified JWT subject", async () => {
+    mockedVerify.mockResolvedValue({ userId: "u1", email: "a@b.com", role: "customer" });
+    mockedFindUser.mockResolvedValue({ id: "u1", active: true, role: "customer" } as never);
+    await expect(
+      getApiUser(
+        requestWith({ authorization: "Bearer good.token.value", "x-api-user-id": "victim_admin" })
+      )
+    ).resolves.toEqual({ userId: "u1", role: "customer" });
+    expect(mockedFindUser).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "u1" } })
     );
-    expect(user).toEqual({ userId: "cached_user", role: "customer" });
-    expect(mockedVerify).not.toHaveBeenCalled();
   });
 
   it("rejects missing or empty Bearer tokens", async () => {
@@ -117,5 +129,24 @@ describe("resolveApiUserId", () => {
     } as never);
     const id = await resolveApiUserId(requestWith({}));
     expect(id).toBe("session_user");
+  });
+});
+
+describe("Bearer token error mapping (audit 2026-12, BE-07)", () => {
+  beforeEach(() => {
+    mockedVerify.mockReset();
+    mockedFindUser.mockReset();
+  });
+
+  it("maps expired / invalid tokens to Unauthorized (401, not 500)", async () => {
+    mockedVerify.mockRejectedValue(new Error("Token expired"));
+    await expect(getApiUser(requestWith({ authorization: "Bearer a.b.c" }))).rejects.toThrow("Unauthorized");
+    mockedVerify.mockRejectedValue(new Error("Invalid token signature"));
+    await expect(getApiUser(requestWith({ authorization: "Bearer a.b.c" }))).rejects.toThrow("Unauthorized");
+  });
+
+  it("keeps a missing server secret as a server error", async () => {
+    mockedVerify.mockRejectedValue(new Error("Missing API_JWT_SECRET"));
+    await expect(getApiUser(requestWith({ authorization: "Bearer a.b.c" }))).rejects.toThrow("Missing API_JWT_SECRET");
   });
 });

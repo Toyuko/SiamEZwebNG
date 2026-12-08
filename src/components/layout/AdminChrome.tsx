@@ -152,7 +152,7 @@ export function AdminChrome({
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 print:p-0">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-24 focus:outline-none md:p-6 md:pb-24 print:p-0">
           {children}
         </main>
 

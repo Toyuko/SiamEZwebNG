@@ -12,6 +12,7 @@ import * as bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { authConfig } from "./auth.config";
 import { sendWelcomeEmail } from "@/lib/email/messages";
+import { checkOAuthSignIn } from "@/lib/auth/oauth-link-policy";
 
 /** Required by Auth.js assertConfig; env vars may be unset in minimal .env files. */
 const authSecret =
@@ -107,6 +108,9 @@ export const {
   ],
   callbacks: {
     ...authConfig.callbacks,
+    async signIn({ user, account, profile }) {
+      return checkOAuthSignIn({ user, account, profile });
+    },
     async jwt({ token, user }) {
       if (user?.id) {
         const dbUser = await prisma.user.findUnique({
@@ -122,9 +126,17 @@ export const {
     async session({ session, token }) {
       const userId = token.sub;
       if (session.user && userId) {
+        // Narrow select: this runs on every authenticated request, so never load passwordHash etc.
         const dbUser = await prisma.user.findUnique({
           where: { id: userId },
+          select: { name: true, email: true, role: true, image: true, active: true },
         });
+        // SEC-02: a deactivated or deleted user must lose web access immediately,
+        // not when their 7-day JWT expires. Returning a session without `user`
+        // makes getSession()/auth() treat the request as signed out.
+        if (!dbUser || !dbUser.active) {
+          return { expires: session.expires } as typeof session;
+        }
         session.user.id = userId;
         if (dbUser?.name != null) session.user.name = dbUser.name;
         if (dbUser?.email) session.user.email = dbUser.email;

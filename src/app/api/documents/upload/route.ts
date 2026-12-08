@@ -3,6 +3,7 @@ import { getApiUser } from "@/lib/auth/getApiUser";
 import { assertCanAttachDocumentToCase } from "@/lib/documents/authz";
 import { uploadAndCreateDocument } from "@/lib/domain/documents";
 import { ok, fail } from "@/lib/api-response";
+import { CONTENT_MISMATCH_ERROR, fileContentMatches } from "@/lib/security/magic-bytes";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -27,6 +28,10 @@ export async function POST(request: NextRequest) {
     if (file.size > MAX_UPLOAD_BYTES) {
       return fail("File too large (max 10 MB)", 400);
     }
+    // SEC-06: previously any file type was accepted here (identity documents path).
+    if (!(await fileContentMatches(file, "document"))) {
+      return fail(CONTENT_MISMATCH_ERROR, 400);
+    }
 
     if (caseIdRaw) {
       await assertCanAttachDocumentToCase(caseIdRaw, userId, role);
@@ -42,6 +47,11 @@ export async function POST(request: NextRequest) {
     return ok(document, 201);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Upload failed";
-    return fail(message, statusForUploadError(message));
+    const status = statusForUploadError(message);
+    if (status === 500) {
+      console.error("POST /api/documents/upload error", message);
+      return fail("Upload failed. Please try again.", 500);
+    }
+    return fail(message, status);
   }
 }

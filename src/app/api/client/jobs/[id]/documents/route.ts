@@ -3,6 +3,7 @@ import { put } from "@vercel/blob";
 import { auth } from "@/auth";
 import { ok, fail } from "@/lib/api-response";
 import { validateTrackingAttachment } from "@/lib/uploads/tracking-attachment";
+import { CONTENT_MISMATCH_ERROR, fileContentMatches } from "@/lib/security/magic-bytes";
 import { submitClientJobDocument } from "@/lib/jobs/client-document-upload";
 
 function safeFileSegment(name: string) {
@@ -31,6 +32,9 @@ export async function POST(
     const validationError = validateTrackingAttachment(file);
     if (validationError) {
       return fail(validationError, 400);
+    }
+    if (!(await fileContentMatches(file, "document"))) {
+      return fail(CONTENT_MISMATCH_ERROR, 400);
     }
 
     if (!process.env.BLOB_READ_WRITE_TOKEN) {

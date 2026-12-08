@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { auth, signOut } from "@/auth";
 import { getUserByEmail } from "@/data-access/user";
-import { linkGuestCasesToUser } from "@/data-access/case";
 import { ensureFreelancerProfile } from "@/data-access/freelancer";
 import * as bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { sendWelcomeEmail } from "@/lib/email/messages";
+import { requestGuestCaseClaim } from "@/lib/auth/guest-case-claim";
 import {
   displayNameFromEmail,
   resolvePublicRegistrationRole,
@@ -52,7 +52,14 @@ export async function register(_prev: unknown, formData: FormData) {
     },
   });
 
-  await linkGuestCasesToUser(email, newUser.id);
+  // SEC-04: guest bookings are attached only after the email owner confirms via a one-time link.
+  const locale = (await getLocale()) === "th" ? "th" : "en";
+  const pendingGuestBookings = await requestGuestCaseClaim({
+    userId: newUser.id,
+    email: newUser.email,
+    name: newUser.name,
+    locale,
+  });
 
   if (role === "freelancer") {
     await ensureFreelancerProfile(newUser.id);
@@ -66,7 +73,7 @@ export async function register(_prev: unknown, formData: FormData) {
 
   // Session cookie must be set via client `signIn()` (see LoginForm) — Server Action
   // signIn does not reliably forward Set-Cookie on Next.js 15+.
-  return { ok: true as const, role };
+  return { ok: true as const, role, pendingGuestBookings };
 }
 
 /**

@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
-import { verifyApiJwt } from "@/lib/auth/api-jwt";
 import { prisma } from "@/lib/db";
-import type { ApiUser } from "@/lib/auth/getApiUser";
+import { verifyBearerTokenOrUnauthorized, type ApiUser } from "@/lib/auth/getApiUser";
 
 /**
  * Always verifies Authorization: Bearer. Never trusts x-api-user-id.
@@ -19,7 +18,7 @@ export async function requireBearerApiUser(
     throw new Error("Unauthorized");
   }
 
-  const payload = await verifyApiJwt(token);
+  const payload = await verifyBearerTokenOrUnauthorized(token);
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
     select: { id: true, active: true, role: true },

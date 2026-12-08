@@ -91,7 +91,7 @@ export function LicenceRequestPanel({
     void reload(conversationId);
   }, [conversationId, reload]);
 
-  function useCustomer(customer: Customer) {
+  function selectCustomer(customer: Customer) {
     setSelected(customer);
     setName(customer.name ?? "");
     setEmail(customer.email);
@@ -188,7 +188,7 @@ export function LicenceRequestPanel({
             {knownCustomer ? `This chat is with ${knownCustomer.name || knownCustomer.email}.` : "No customer is attached to this chat yet."}
           </p>
           {knownCustomer ? (
-            <button type="button" className="min-h-11 w-fit rounded-lg border px-3 font-semibold" onClick={() => useCustomer(knownCustomer)}>
+            <button type="button" className="min-h-11 w-fit rounded-lg border px-3 font-semibold" onClick={() => selectCustomer(knownCustomer)}>
               Use {knownCustomer.name || knownCustomer.email}
             </button>
           ) : null}
@@ -215,7 +215,7 @@ export function LicenceRequestPanel({
             <ul className="rounded-lg border dark:border-gray-700">
               {customers.map((customer) => (
                 <li key={customer.id}>
-                  <button type="button" className="min-h-11 w-full px-3 text-left" onClick={() => useCustomer(customer)}>
+                  <button type="button" className="min-h-11 w-full px-3 text-left" onClick={() => selectCustomer(customer)}>
                     {customer.name || "Customer"} · {customer.email}
                   </button>
                 </li>
