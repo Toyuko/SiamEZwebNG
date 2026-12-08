@@ -1,8 +1,12 @@
+"use client";
+
 import { Link } from "@/i18n/navigation";
 import { AskSiamEzButton } from "@/components/ai/AskSiamEzButton";
 import { serviceDisplayNames, type ServiceSlug } from "@/config/services";
 import { JsonLdScript } from "@/components/seo/JsonLd";
 import { faqPageJsonLd } from "@/lib/seo/jsonld";
+import { site } from "@/config/site";
+import { trackEvent } from "@/lib/analytics";
 
 type ServicePageExtrasProps = {
   locale: string;
@@ -23,6 +27,7 @@ type ServicePageExtrasProps = {
     conciergeBody: string;
     conciergeButton: string;
     bookRelated: string;
+    lineCta?: string;
   };
 };
 
@@ -107,13 +112,23 @@ export function ServicePageExtras({
         <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">{labels.conciergeTitle}</h2>
         <p className="mt-2 text-base text-gray-700 dark:text-gray-300">{labels.conciergeBody}</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <AskSiamEzButton label={labels.conciergeButton} prompt={conciergePrompt} />
           <Link
             href={`/book/${slug}`}
+            onClick={() => trackEvent("service_book_click", { slug, source: "service_extras" })}
             className="inline-flex h-11 items-center justify-center rounded-lg bg-siam-blue px-5 text-sm font-semibold text-white hover:bg-siam-blue-light"
           >
             {labels.bookRelated}
           </Link>
+          <a
+            href={site.lineUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackEvent("line_clicked", { source: "service_extras", slug })}
+            className="inline-flex h-11 items-center justify-center rounded-lg border border-siam-blue/30 bg-white px-5 text-sm font-semibold text-siam-blue hover:bg-siam-blue/5 dark:bg-gray-900 dark:text-siam-blue-light"
+          >
+            {labels.lineCta ?? `LINE ${site.line}`}
+          </a>
+          <AskSiamEzButton label={labels.conciergeButton} prompt={conciergePrompt} />
         </div>
       </section>
     </div>

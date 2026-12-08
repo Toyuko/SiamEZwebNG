@@ -1,26 +1,42 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { CalendarDays, ChevronDown, MoreHorizontal, Search } from "lucide-react";
-import { Link, useRouter } from "@/i18n/navigation";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
+import { CalendarDays, ChevronDown, MoreHorizontal, Search, X } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { AdminPageShell } from "@/components/admin/AdminPageShell";
+import { CaseOpenLink } from "@/components/admin/work-center/CaseOpenLink";
+import { WorkRowMenu } from "@/components/admin/work-center/WorkRowMenu";
 import { WorkStatusBadge } from "@/components/admin/work-center/WorkStatusBadge";
 import {
+  invalidateWorkListCache,
+  readWorkListCache,
+  writeWorkListCache,
+  type WorkCenterListResponse,
+} from "@/components/admin/work-center/list-cache";
+import { rememberWorkCenterQuery } from "@/components/admin/work-center/query-memory";
+import {
   PAYMENT_TONE_CLASS,
+  WORK_CENTER_PAGE_SIZES,
+  WORK_CENTER_SEARCH_DEBOUNCE_MS,
   WORK_CENTER_TABS,
-  type WorkCenterTab,
+  normalizePageSize,
+  parseWorkCenterQuery,
+  serializeWorkCenterQuery,
+  type WorkCenterQuery,
 } from "@/lib/admin/work-center";
 import { LEAD_SOURCES, LEAD_SOURCE_LABELS, formatThb } from "@/lib/jobs/intake";
 import type { WorkCenterItem } from "@/data-access/work-center";
 import { cn } from "@/lib/utils";
 
+const updatedFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function formatUpdated(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
+  return updatedFormatter.format(new Date(iso));
 }
 
 function paymentLabel(status: string) {
@@ -29,62 +45,245 @@ function paymentLabel(status: string) {
   return "Pending";
 }
 
+const WorkRow = memo(function WorkRow({
+  item,
+  menuOpen,
+  onToggleMenu,
+  onCloseMenu,
+  onChanged,
+  staff,
+}: {
+  item: WorkCenterItem;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  onCloseMenu: () => void;
+  onChanged: () => void;
+  staff: { id: string; name: string | null; email: string; role?: string | null }[];
+}) {
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>();
+
+  function toggleMenu() {
+    const rect = anchorRef.current?.getBoundingClientRect();
+    if (rect) {
+      const menuWidth = 256;
+      const estimatedHeight = 280;
+      const openUp = rect.bottom + estimatedHeight > window.innerHeight;
+      const left = Math.min(
+        Math.max(8, rect.right - menuWidth),
+        Math.max(8, window.innerWidth - menuWidth - 8)
+      );
+      setMenuStyle({
+        position: "fixed",
+        top: openUp ? Math.max(8, rect.top - estimatedHeight) : rect.bottom + 4,
+        left,
+        marginTop: 0,
+      });
+    }
+    onToggleMenu();
+  }
+
+  return (
+    <tr className="transition-colors hover:bg-siam-surface/50">
+      <td className="px-4 py-3">
+        <CaseOpenLink id={item.id} className="font-semibold text-siam-ink hover:text-siam-blue">
+          {item.customerName}
+        </CaseOpenLink>
+        <p className="mt-0.5 text-xs text-siam-ink-muted">
+          {[item.customerEmail, item.customerPhone].filter(Boolean).join(" · ") || "—"}
+        </p>
+        {item.primaryAction ? (
+          <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+            {item.primaryAction}
+          </p>
+        ) : null}
+      </td>
+      <td className="px-3 py-3 font-mono text-xs text-siam-ink">{item.caseNumber}</td>
+      <td className="px-3 py-3 text-siam-ink">{item.serviceName}</td>
+      <td className="px-3 py-3">
+        <WorkStatusBadge status={item.status} />
+      </td>
+      <td className="px-3 py-3">
+        <span
+          className={cn(
+            "inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold",
+            PAYMENT_TONE_CLASS[item.paymentStatus] ?? PAYMENT_TONE_CLASS.unpaid
+          )}
+        >
+          {paymentLabel(item.paymentStatus)}
+        </span>
+        {item.outstandingSatang > 0 ? (
+          <p className="mt-0.5 text-xs text-siam-ink-muted">{formatThb(item.outstandingSatang)} due</p>
+        ) : null}
+      </td>
+      <td className="px-3 py-3 text-siam-ink-muted">
+        {item.assignedStaff?.name || item.assignedStaff?.email || "Unassigned"}
+      </td>
+      <td className="px-3 py-3 text-siam-ink-muted">{formatUpdated(item.updatedAt)}</td>
+      <td className="relative px-4 py-3 text-right">
+        <div className="inline-flex items-center gap-1">
+          <CaseOpenLink
+            id={item.id}
+            className="inline-flex h-9 items-center rounded-lg bg-siam-blue px-3 text-xs font-semibold text-white"
+          >
+            Open
+          </CaseOpenLink>
+          <button
+            ref={anchorRef}
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCE6F5] text-siam-ink-muted hover:bg-siam-surface"
+            aria-label="More actions"
+            aria-expanded={menuOpen}
+            onClick={toggleMenu}
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+        </div>
+        {menuOpen ? (
+          <WorkRowMenu
+            item={item}
+            staff={staff}
+            onChanged={onChanged}
+            onClose={onCloseMenu}
+            style={menuStyle}
+          />
+        ) : null}
+      </td>
+    </tr>
+  );
+});
+
 export function WorkCenterClient({
-  items,
-  total,
-  page,
-  totalPages,
-  tab,
+  initial,
   services,
   staff,
-  filters,
+  query: initialQuery,
 }: {
-  items: WorkCenterItem[];
-  total: number;
-  page: number;
-  totalPages: number;
-  tab: WorkCenterTab;
+  initial: WorkCenterListResponse;
   services: { id: string; name: string }[];
   staff: { id: string; name: string | null; email: string; role?: string | null }[];
-  filters: Record<string, string | undefined>;
+  query: WorkCenterQuery;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [search, setSearch] = useState(filters.search ?? "");
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [query, setQuery] = useState(initialQuery);
+  const [searchInput, setSearchInput] = useState(initialQuery.search);
+  const [data, setData] = useState(initial);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(
+    Boolean(initialQuery.source !== "all" || initialQuery.dateFrom || initialQuery.dateTo || initialQuery.paymentStatus !== "all")
+  );
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = useState(0);
+  const serverKey = serializeWorkCenterQuery(initialQuery);
+  const queryKey = serializeWorkCenterQuery(query);
+  const skipServerSync = useRef(serverKey);
+  const skipInitialFetch = useRef(true);
 
   useEffect(() => {
-    setSearch(filters.search ?? "");
-  }, [filters.search]);
+    if (skipServerSync.current === serverKey) return;
+    skipServerSync.current = serverKey;
+    skipInitialFetch.current = true;
+    setQuery(initialQuery);
+    setSearchInput(initialQuery.search);
+    setData(initial);
+  }, [serverKey, initialQuery, initial]);
 
-  // Debounced search — avoid querying on every keystroke
   useEffect(() => {
-    const current = filters.search ?? "";
-    if (search === current) return;
+    const next = searchInput.trim().slice(0, 80);
+    if (next === query.search) return;
     const handle = window.setTimeout(() => {
-      push({ search: search.trim() || undefined, page: "1" });
-    }, 350);
+      setQuery((current) => ({ ...current, search: next, page: 1 }));
+    }, WORK_CENTER_SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(handle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- push identity is stable enough; we only debounce search
-  }, [search]);
+  }, [searchInput, query.search]);
 
-  function push(next: Record<string, string | undefined>) {
-    const params = new URLSearchParams();
-    const merged: Record<string, string | undefined> = {
-      ...filters,
-      ...next,
-      page: next.page ?? filters.page ?? "1",
+  useEffect(() => {
+    const onPop = () => {
+      const params = Object.fromEntries(new URLSearchParams(window.location.search).entries());
+      const next = parseWorkCenterQuery(params);
+      setSearchInput(next.search);
+      setQuery(next);
     };
-    for (const [key, value] of Object.entries(merged)) {
-      if (!value || value === "all") continue;
-      if (key === "tab" && value === "all") continue;
-      params.set(key, value);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const close = () => setOpenMenuId(null);
+    window.addEventListener("keydown", onKey);
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") close();
     }
-    startTransition(() => {
-      router.push(`/admin/work-center?${params.toString()}`);
-    });
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openMenuId]);
+
+  useEffect(() => {
+    rememberWorkCenterQuery(queryKey);
+    const nextUrl = `${window.location.pathname}${queryKey ? `?${queryKey}` : ""}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (!skipInitialFetch.current && currentUrl !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      writeWorkListCache(queryKey, data);
+      return;
+    }
+
+    const cached = readWorkListCache(queryKey, 20_000);
+    if (cached) setData(cached.data);
+
+    const controller = new AbortController();
+    let ignore = false;
+    const fresh = cached && Date.now() - cached.at < 4_000;
+    if (fresh) {
+      setLoading(false);
+      setError(null);
+      return () => controller.abort();
+    }
+
+    setLoading(true);
+    setError(null);
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/admin/work-center${queryKey ? `?${queryKey}` : ""}`,
+          { signal: controller.signal, cache: "no-store" }
+        );
+        if (!response.ok) throw new Error("request failed");
+        const next = (await response.json()) as WorkCenterListResponse;
+        if (ignore) return;
+        writeWorkListCache(queryKey, next);
+        setData(next);
+      } catch (err) {
+        if (ignore || (err as Error).name === "AbortError") return;
+        setError("Could not refresh work items. Showing the last results.");
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    })();
+
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
+    // data is intentionally read only for the initial cache seed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryKey, refreshToken]);
+
+  function refresh() {
+    invalidateWorkListCache();
+    setOpenMenuId(null);
+    setRefreshToken((value) => value + 1);
   }
+
+  const items = data.items;
+  const total = data.total;
+  const page = query.page;
+  const totalPages = Math.max(data.totalPages, 1);
+  const tab = query.tab;
 
   return (
     <AdminPageShell
@@ -110,7 +309,6 @@ export function WorkCenterClient({
         </>
       }
     >
-      {/* Status tabs */}
       <div className="flex gap-1 overflow-x-auto rounded-2xl border border-[#DCE6F5] bg-white p-1.5 shadow-soft">
         {WORK_CENTER_TABS.map((item) => {
           const active = tab === item.id;
@@ -118,7 +316,7 @@ export function WorkCenterClient({
             <button
               key={item.id}
               type="button"
-              onClick={() => push({ tab: item.id, page: "1" })}
+              onClick={() => setQuery((current) => ({ ...current, tab: item.id, page: 1 }))}
               className={cn(
                 "shrink-0 rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-premium",
                 active
@@ -132,38 +330,51 @@ export function WorkCenterClient({
         })}
       </div>
 
-      {/* Primary filters */}
       <div className="rounded-2xl border border-[#DCE6F5] bg-white p-3 shadow-soft sm:p-4">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
           <label className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-siam-ink-muted" />
             <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search customer, case ID, email, phone, service..."
-              className="h-11 w-full rounded-xl border border-[#DCE6F5] bg-siam-admin-bg/40 pl-10 pr-3 text-sm text-siam-ink outline-none ring-siam-blue focus:ring-2"
+              className="h-11 w-full rounded-xl border border-[#DCE6F5] bg-siam-admin-bg/40 pl-10 pr-10 text-sm text-siam-ink outline-none ring-siam-blue focus:ring-2"
               aria-label="Search work"
             />
+            {searchInput ? (
+              <button
+                type="button"
+                className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-siam-ink-muted hover:bg-siam-surface"
+                aria-label="Clear search"
+                onClick={() => setSearchInput("")}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
           </label>
 
           <select
-            value={filters.serviceId ?? "all"}
-            onChange={(e) => push({ serviceId: e.target.value, page: "1" })}
+            value={query.serviceId}
+            onChange={(event) =>
+              setQuery((current) => ({ ...current, serviceId: event.target.value, page: 1 }))
+            }
             className="h-11 rounded-xl border border-[#DCE6F5] bg-white px-3 text-sm text-siam-ink"
             aria-label="Service"
           >
             <option value="all">All services</option>
             <option value="other">Other</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
+            {services.map((service) => (
+              <option key={service.id} value={service.id}>
+                {service.name}
               </option>
             ))}
           </select>
 
           <select
-            value={filters.staffId ?? "all"}
-            onChange={(e) => push({ staffId: e.target.value, page: "1" })}
+            value={query.staffId}
+            onChange={(event) =>
+              setQuery((current) => ({ ...current, staffId: event.target.value, page: 1 }))
+            }
             className="h-11 rounded-xl border border-[#DCE6F5] bg-white px-3 text-sm text-siam-ink"
             aria-label="Staff"
           >
@@ -179,7 +390,7 @@ export function WorkCenterClient({
 
           <button
             type="button"
-            onClick={() => setMoreOpen((o) => !o)}
+            onClick={() => setMoreOpen((open) => !open)}
             className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-[#DCE6F5] px-3 text-sm font-semibold text-siam-ink hover:bg-siam-surface"
             aria-expanded={moreOpen}
           >
@@ -193,8 +404,14 @@ export function WorkCenterClient({
             <label className="text-xs font-semibold text-siam-ink-muted">
               Payment
               <select
-                value={filters.paymentStatus ?? "all"}
-                onChange={(e) => push({ paymentStatus: e.target.value, page: "1" })}
+                value={query.paymentStatus}
+                onChange={(event) =>
+                  setQuery((current) => ({
+                    ...current,
+                    paymentStatus: event.target.value as WorkCenterQuery["paymentStatus"],
+                    page: 1,
+                  }))
+                }
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               >
                 <option value="all">Any payment</option>
@@ -206,8 +423,10 @@ export function WorkCenterClient({
             <label className="text-xs font-semibold text-siam-ink-muted">
               Booking source
               <select
-                value={filters.source ?? "all"}
-                onChange={(e) => push({ source: e.target.value, page: "1" })}
+                value={query.source}
+                onChange={(event) =>
+                  setQuery((current) => ({ ...current, source: event.target.value, page: 1 }))
+                }
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               >
                 <option value="all">Any source</option>
@@ -222,8 +441,10 @@ export function WorkCenterClient({
               From
               <input
                 type="date"
-                value={filters.dateFrom ?? ""}
-                onChange={(e) => push({ dateFrom: e.target.value || undefined, page: "1" })}
+                value={query.dateFrom}
+                onChange={(event) =>
+                  setQuery((current) => ({ ...current, dateFrom: event.target.value, page: 1 }))
+                }
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               />
             </label>
@@ -231,8 +452,10 @@ export function WorkCenterClient({
               To
               <input
                 type="date"
-                value={filters.dateTo ?? ""}
-                onChange={(e) => push({ dateTo: e.target.value || undefined, page: "1" })}
+                value={query.dateTo}
+                onChange={(event) =>
+                  setQuery((current) => ({ ...current, dateTo: event.target.value, page: 1 }))
+                }
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               />
             </label>
@@ -240,13 +463,46 @@ export function WorkCenterClient({
         ) : null}
       </div>
 
-      <p className={cn("text-sm text-siam-ink-muted", pending && "opacity-60")}>
-        {total.toLocaleString()} work item{total === 1 ? "" : "s"}
-        {tab === "needs_action" ? " needing attention" : ""}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={cn("text-sm text-siam-ink-muted", loading && "opacity-60")} aria-live="polite">
+          {loading ? "Updating… " : null}
+          {total.toLocaleString()} work item{total === 1 ? "" : "s"}
+          {tab === "needs_action" ? " needing attention" : ""}
+        </p>
+        <label className="flex items-center gap-2 text-sm text-siam-ink-muted">
+          Rows
+          <select
+            value={query.pageSize}
+            aria-label="Rows per page"
+            onChange={(event) =>
+              setQuery((current) => ({
+                ...current,
+                pageSize: normalizePageSize(event.target.value),
+                page: 1,
+              }))
+            }
+            className="h-9 rounded-lg border border-[#DCE6F5] bg-white px-2 text-sm text-siam-ink"
+          >
+            {WORK_CENTER_PAGE_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {error ? (
+        <p className="text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      ) : null}
 
-      {/* Desktop table */}
-      <div className="hidden overflow-hidden rounded-2xl border border-[#DCE6F5] bg-white shadow-soft md:block">
+      <div
+        className={cn(
+          "hidden overflow-x-auto rounded-2xl border border-[#DCE6F5] bg-white shadow-soft md:block",
+          loading && "opacity-70"
+        )}
+      >
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-[#DCE6F5] text-xs uppercase tracking-wide text-siam-ink-muted">
@@ -269,105 +525,21 @@ export function WorkCenterClient({
               </tr>
             ) : (
               items.map((item) => (
-                <tr key={item.id} className="transition-colors hover:bg-siam-surface/50">
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/admin/work-center/${item.id}`}
-                      prefetch
-                      className="font-semibold text-siam-ink hover:text-siam-blue"
-                    >
-                      {item.customerName}
-                    </Link>
-                    <p className="mt-0.5 text-xs text-siam-ink-muted">
-                      {[item.customerEmail, item.customerPhone].filter(Boolean).join(" · ") || "—"}
-                    </p>
-                    {item.primaryAction ? (
-                      <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-                        {item.primaryAction}
-                      </p>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-3 font-mono text-xs text-siam-ink">{item.caseNumber}</td>
-                  <td className="px-3 py-3 text-siam-ink">{item.serviceName}</td>
-                  <td className="px-3 py-3">
-                    <WorkStatusBadge status={item.status} />
-                  </td>
-                  <td className="px-3 py-3">
-                    <span
-                      className={cn(
-                        "inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold",
-                        PAYMENT_TONE_CLASS[item.paymentStatus] ?? PAYMENT_TONE_CLASS.unpaid
-                      )}
-                    >
-                      {paymentLabel(item.paymentStatus)}
-                    </span>
-                    {item.outstandingSatang > 0 ? (
-                      <p className="mt-0.5 text-xs text-siam-ink-muted">
-                        {formatThb(item.outstandingSatang)} due
-                      </p>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-3 text-siam-ink-muted">
-                    {item.assignedStaff?.name || item.assignedStaff?.email || "Unassigned"}
-                  </td>
-                  <td className="px-3 py-3 text-siam-ink-muted">{formatUpdated(item.updatedAt)}</td>
-                  <td className="relative px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-1">
-                      <Link
-                        href={`/admin/work-center/${item.id}`}
-                        prefetch
-                        className="inline-flex h-9 items-center rounded-lg bg-siam-blue px-3 text-xs font-semibold text-white"
-                      >
-                        Open
-                      </Link>
-                      <button
-                        type="button"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCE6F5] text-siam-ink-muted hover:bg-siam-surface"
-                        aria-label="More actions"
-                        onClick={() =>
-                          setOpenMenuId((id) => (id === item.id ? null : item.id))
-                        }
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </button>
-                    </div>
-                    {openMenuId === item.id ? (
-                      <div className="absolute right-4 z-20 mt-1 w-48 rounded-xl border border-[#DCE6F5] bg-white py-1 text-left shadow-card">
-                        <Link
-                          href={`/admin/work-center/${item.id}`}
-                          className="block px-3 py-2 text-sm hover:bg-siam-surface"
-                        >
-                          Open work
-                        </Link>
-                        <Link
-                          href={`/admin/jobs/${item.id}`}
-                          className="block px-3 py-2 text-sm hover:bg-siam-surface"
-                        >
-                          Edit job details
-                        </Link>
-                        <Link
-                          href={`/admin/calendar/new?caseId=${encodeURIComponent(item.id)}`}
-                          className="block px-3 py-2 text-sm hover:bg-siam-surface"
-                        >
-                          Schedule appointment
-                        </Link>
-                        <Link
-                          href={`/admin/invoices/new?caseId=${encodeURIComponent(item.id)}`}
-                          className="block px-3 py-2 text-sm hover:bg-siam-surface"
-                        >
-                          Create invoice
-                        </Link>
-                      </div>
-                    ) : null}
-                  </td>
-                </tr>
+                <WorkRow
+                  key={item.id}
+                  item={item}
+                  staff={staff}
+                  menuOpen={openMenuId === item.id}
+                  onToggleMenu={() => setOpenMenuId((id) => (id === item.id ? null : item.id))}
+                  onCloseMenu={() => setOpenMenuId(null)}
+                  onChanged={refresh}
+                />
               ))
             )}
           </tbody>
         </table>
       </div>
 
-      {/* Mobile cards */}
       <ul className="space-y-3 md:hidden">
         {items.length === 0 ? (
           <li className="rounded-2xl border border-[#DCE6F5] bg-white p-6 text-center text-sm text-siam-ink-muted shadow-soft">
@@ -375,11 +547,8 @@ export function WorkCenterClient({
           </li>
         ) : (
           items.map((item) => (
-            <li
-              key={item.id}
-              className="rounded-2xl border border-[#DCE6F5] bg-white p-4 shadow-soft"
-            >
-              <Link href={`/admin/work-center/${item.id}`} prefetch className="block">
+            <li key={item.id} className="rounded-2xl border border-[#DCE6F5] bg-white p-4 shadow-soft">
+              <CaseOpenLink id={item.id} className="block">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-siam-ink">{item.customerName}</p>
@@ -400,18 +569,16 @@ export function WorkCenterClient({
                   >
                     {paymentLabel(item.paymentStatus)}
                   </span>
-                  <span>
-                    {item.assignedStaff?.name || item.assignedStaff?.email || "Unassigned"}
-                  </span>
+                  <span>{item.assignedStaff?.name || item.assignedStaff?.email || "Unassigned"}</span>
                   <span>{formatUpdated(item.updatedAt)}</span>
                 </div>
-              </Link>
-              <Link
-                href={`/admin/work-center/${item.id}`}
+              </CaseOpenLink>
+              <CaseOpenLink
+                id={item.id}
                 className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-xl bg-siam-blue text-sm font-semibold text-white"
               >
                 Open
-              </Link>
+              </CaseOpenLink>
             </li>
           ))
         )}
@@ -422,7 +589,7 @@ export function WorkCenterClient({
           <button
             type="button"
             disabled={page <= 1}
-            onClick={() => push({ page: String(page - 1) })}
+            onClick={() => setQuery((current) => ({ ...current, page: page - 1 }))}
             className="h-10 rounded-xl border border-[#DCE6F5] px-4 text-sm font-semibold disabled:opacity-40"
           >
             Previous
@@ -433,7 +600,7 @@ export function WorkCenterClient({
           <button
             type="button"
             disabled={page >= totalPages}
-            onClick={() => push({ page: String(page + 1) })}
+            onClick={() => setQuery((current) => ({ ...current, page: page + 1 }))}
             className="h-10 rounded-xl border border-[#DCE6F5] px-4 text-sm font-semibold disabled:opacity-40"
           >
             Next

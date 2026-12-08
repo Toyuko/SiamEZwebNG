@@ -17,12 +17,19 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  const isThai = locale === "th";
   return buildPageMetadata({
     locale,
     path: "/real-estate",
-    title: "Real Estate in Thailand",
-    description:
-      "Browse condos, houses, and rentals in Thailand. SiamEZ helps foreigners buy, sell, rent, or invest with local support.",
+    title: isThai ? "อสังหาริมทรัพย์ในประเทศไทย" : "Real Estate in Thailand",
+    description: isThai
+      ? "ดูคอนโด บ้าน และเช่าในไทยกับ SiamEZ — ช่วยชาวต่างชาติซื้อ ขาย เช่า หรือลงทุนพร้อมทีมท้องถิ่น"
+      : "Browse condos, houses, and rentals in Thailand. SiamEZ helps foreigners buy, sell, rent, or invest with local support.",
+    keywords: [
+      "Real estate Thailand for foreigners",
+      "Buy condo Thailand",
+      "Rent property Thailand",
+    ],
   });
 }
 

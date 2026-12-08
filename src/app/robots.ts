@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSiteOrigin } from "@/lib/seo/urls";
 
+/** Locale-prefixed and bare paths that must not be crawled. */
 export const PRIVATE_PATHS = [
   "/admin",
   "/admin/",
@@ -43,13 +44,37 @@ export const PRIVATE_PATHS = [
   "/en/staff-calendar",
   "/th/staff-calendar",
   "/api/public-calendar",
+  "/licence-upload",
+  "/en/licence-upload",
+  "/th/licence-upload",
+  "/driving-licence/track",
+  "/en/driving-licence/track",
+  "/th/driving-licence/track",
+  "/jobs/",
+  "/en/jobs/",
+  "/th/jobs/",
+  "/directory/favorites",
+  "/en/directory/favorites",
+  "/th/directory/favorites",
+  "/directory/suggest",
+  "/en/directory/suggest",
+  "/th/directory/suggest",
+  "/calendar",
+  "/en/calendar",
+  "/th/calendar",
 ] as const;
+
+function shouldNoindexAll(): boolean {
+  if (process.env.NEXT_PUBLIC_NOINDEX === "true") return true;
+  // Preview / non-production Vercel deployments must not enter the index.
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return true;
+  return false;
+}
 
 export default function robots(): MetadataRoute.Robots {
   const baseUrl = getSiteOrigin();
-  const noindexAll = process.env.NEXT_PUBLIC_NOINDEX === "true";
 
-  if (noindexAll) {
+  if (shouldNoindexAll()) {
     return {
       rules: [{ userAgent: "*", disallow: "/" }],
       sitemap: `${baseUrl}/sitemap.xml`,

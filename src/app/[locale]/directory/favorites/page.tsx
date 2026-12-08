@@ -3,6 +3,22 @@ import { getLocale } from "next-intl/server";
 import { OfficeCard } from "@/components/directory/OfficeCard";
 import { listFavoriteOffices, resolveDirectoryAccess } from "@/data-access/directory";
 import { getDirectoryCopy } from "@/lib/directory/copy";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  return buildPageMetadata({
+    locale,
+    path: "/directory/favorites",
+    title: "Saved offices",
+    description: "Your saved Thai government offices in the SiamEZ directory.",
+    noindex: true,
+  });
+}
 
 export default async function FavoritesPage() {
   const locale = await getLocale();

@@ -21,7 +21,9 @@ function applyCustomValidate(
           ? `${field.label} is required`
           : result === "weekend"
             ? "Please choose a weekday (Monday–Friday)"
-            : "Please choose a date at least 3 days ahead (weekdays only)";
+            : result === "holiday"
+              ? "Please choose a date that is not a Thai public holiday"
+              : "Please choose a date at least 3 days ahead (weekdays only, no public holidays)";
       ctx.addIssue({ code: z.ZodIssueCode.custom, message });
     });
   }

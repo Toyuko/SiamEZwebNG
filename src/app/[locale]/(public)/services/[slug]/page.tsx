@@ -24,6 +24,7 @@ import { ServicePageExtras } from "@/components/seo/ServicePageExtras";
 import { ConversionBeacon } from "@/components/seo/ConversionBeacon";
 import { breadcrumbListJsonLd, serviceJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
 import { canonicalUrl } from "@/lib/seo/urls";
+import { site } from "@/config/site";
 
 type ServiceDetailContent = {
   subtitle: string;
@@ -197,149 +198,185 @@ const getServiceContent = (slug: string): ServiceDetailContent => {
     },
     "translation-services": {
       subtitle: "Certified translations for official documents, legal paperwork, and government submissions with accuracy and speed.",
-      overview: "Whether you need documents translated for visa applications, legal proceedings, business contracts, or personal matters, SiamEZ provides certified translation services recognized by Thai government agencies. Our team of professional translators ensures accuracy, proper formatting, and timely delivery for all your translation needs.",
+      overview:
+        "Whether you need documents translated for visa applications, marriage registration, police clearance, legal filings, business contracts, or personal matters, SiamEZ provides certified translation services prepared for Thai government and embassy use.\n\nOur bilingual team reviews the receiving office requirements first — Amphur, MFA, immigration, embassy, or employer — then prepares the translation format and certification level that office expects. When MFA legalisation is required, we coordinate that step so your paperwork stays in one workflow instead of bouncing between vendors.\n\nYou can start online with clear scans, or send originals for in-person handling in Bangkok. For simple per-page work without certification, see our Basic Translation service.",
       features: [
         {
           icon: Award,
-          title: "Certified Translations",
-          description: "All translations are certified and accepted by Thai government agencies.",
+          title: "Certified for official use",
+          description: "Translations prepared for Thai government, embassy, and immigration submissions.",
+        },
+        {
+          icon: Landmark,
+          title: "MFA legalisation coordination",
+          description: "When the receiving office requires Ministry of Foreign Affairs authentication, we manage that step with your translation package.",
         },
         {
           icon: Zap,
-          title: "Fast Turnaround",
-          description: "Express service available for urgent document translations.",
+          title: "Fast turnaround options",
+          description: "Standard certified work is typically 1–3 business days; express options are available for urgent filings.",
+        },
+        {
+          icon: FileText,
+          title: "Marriage, visa, and police paperwork",
+          description: "Common packages cover embassy affirmations, immigration forms, and police-clearance supporting documents.",
         },
       ],
       requirements: [
-        "Original document(s) to be translated",
-        "Clear, readable copies of all pages",
-        "Purpose of translation (visa, legal, business, etc.)",
-        "Preferred delivery format (hard copy, digital, or both)",
+        "Original document(s) to be translated, or clear readable scans of every page",
+        "Purpose of translation (visa, marriage, police clearance, legal, business, etc.)",
+        "Name of the receiving office when known (Amphur, MFA, embassy, immigration, employer)",
+        "Preferred delivery format (digital, hard copy, or both)",
+        "Valid identification for the applicant when certification is required",
       ],
       processSteps: [
         {
-          title: "Step 1: Document Submission",
-          description: "Submit your original documents or clear copies. We accept documents in person, via email, or through our online portal.",
+          title: "Step 1: Document submission",
+          description: "Send clear scans online or deliver originals. Tell us which office will receive the translation.",
         },
         {
-          title: "Step 2: Translation & Review",
-          description: "Our certified translators translate your documents with accuracy and attention to detail. A second translator reviews for quality assurance.",
+          title: "Step 2: Translation and review",
+          description: "Professional translators prepare the text; a second review checks accuracy and formatting for official use.",
         },
         {
-          title: "Step 3: Certification & Stamping",
-          description: "Documents are certified with official stamps and signatures as required by Thai authorities.",
+          title: "Step 3: Certification and optional MFA",
+          description: "Documents are certified as required. If MFA legalisation is needed, we coordinate authentication before delivery.",
         },
         {
           title: "Step 4: Delivery",
-          description: "Receive your translated documents in your preferred format. We can deliver to government offices if needed.",
+          description: "Receive digital and/or hard copies. We can align delivery with marriage, visa, or police-clearance appointments when those services are booked together.",
         },
       ],
       documents: {
         foreigner: [
           "Original document(s) to be translated",
-          "Clear photocopies of all pages",
+          "Clear photocopies or scans of all pages",
           "Valid identification (passport or ID card)",
-          "Any supporting documents or context",
+          "Receiving-office instructions when available",
+          "Any supporting context (names spellings, prior stamps, case references)",
         ],
       },
-      processingTime: "2 - 5 Business Days",
+      processingTime: "1 - 3 Business Days (express available)",
     },
     "police-clearance": {
       subtitle: "Professional assistance obtaining police clearance certificates and background checks required for visas and work permits.",
-      overview: "Police clearance certificates are often required for visa applications, work permits, and various official purposes in Thailand. SiamEZ assists you in obtaining these certificates efficiently, handling the application process at the Royal Thai Police Headquarters and ensuring all requirements are met.",
+      overview:
+        "Police clearance certificates are often required for visa applications, work permits, overseas immigration, and other official filings involving foreigners in Thailand.\n\nSiamEZ helps you prepare the application pack, coordinate fingerprints where required, and follow the process through to certificate collection. If supporting documents need certified translation, we can connect that step so your file stays consistent.\n\nTimelines depend on the office and document completeness. After we review your passport and visa evidence, we confirm a realistic schedule before you proceed — no guesswork after you book.",
       features: [
         {
           icon: Shield,
-          title: "Official Certification",
-          description: "Certificates issued by Royal Thai Police Headquarters.",
+          title: "Official certificate pathway",
+          description: "Assistance with applications handled through the relevant Thai police authority process.",
         },
         {
           icon: CheckCircle,
-          title: "Complete Support",
-          description: "Full assistance from application to certificate collection.",
+          title: "End-to-end coordination",
+          description: "Document checklist, fingerprints guidance, submission support, and collection follow-up.",
+        },
+        {
+          icon: FileText,
+          title: "Translation when required",
+          description: "If supporting papers need certified translation, we route them through our translation team.",
+        },
+        {
+          icon: Clock,
+          title: "Timeline confirmed after review",
+          description: "We confirm processing expectations after checking your passport, visa, and address evidence.",
         },
       ],
       requirements: [
-        "Valid passport with current visa",
-        "Residence certificate or proof of address",
-        "Completed application form",
-        "Fingerprints (taken at police station)",
+        "Valid passport with current visa evidence",
+        "Residence certificate or other proof of address when required",
+        "Completed application form (we guide you)",
+        "Fingerprints when the process requires them",
+        "Passport-sized photos if requested by the office",
       ],
       processSteps: [
         {
-          title: "Step 1: Document Collection",
-          description: "Gather all required documents including passport, visa, and residence certificate.",
+          title: "Step 1: Document collection",
+          description: "Gather passport, visa evidence, and proof of address. We confirm what your case needs before you travel.",
         },
         {
-          title: "Step 2: Fingerprint Collection",
-          description: "Have your fingerprints taken at the designated police station.",
+          title: "Step 2: Fingerprint collection",
+          description: "When fingerprints are required, your coordinator explains where and when they are taken.",
         },
         {
-          title: "Step 3: Application Submission",
-          description: "Submit your application at the Royal Thai Police Headquarters with our assistance.",
+          title: "Step 3: Application submission",
+          description: "Submit the application with our assistance and keep a clear record of the reference for tracking.",
         },
         {
-          title: "Step 4: Certificate Collection",
-          description: "Collect your police clearance certificate once processing is complete.",
+          title: "Step 4: Certificate collection",
+          description: "Collect the police clearance certificate once processing is complete, then proceed with visa or work filings as needed.",
         },
       ],
       documents: {
         foreigner: [
           "Valid Passport",
           "Current Visa",
-          "Residence Certificate",
+          "Residence Certificate or proof of address (when required)",
           "Completed Application Form",
-          "Fingerprint Records",
+          "Fingerprint Records (when required)",
           "Passport-sized Photos",
         ],
       },
-      processingTime: "2 - 4 Weeks",
+      processingTime: "Confirmed after document review",
     },
     "visa-services": {
       subtitle: "Comprehensive visa assistance including applications, extensions, and conversions for all visa types in Thailand.",
-      overview: "Thailand's visa system can be complex and ever-changing. SiamEZ provides expert guidance and assistance for all types of visas including tourist visas, business visas, retirement visas, education visas, and family visas. We help you understand requirements, prepare documents, and navigate the immigration process smoothly.",
+      overview:
+        "Thailand's visa rules change often and differ by passport, purpose of stay, and current stamp. SiamEZ helps foreigners and expats understand the correct path, prepare documents, and submit applications or extensions with fewer surprises.\n\nWe commonly assist with tourist, business, retirement, education, and family-related visa situations. When police clearance or certified translations are required, those services can be booked alongside so your file is complete before immigration or embassy appointments.\n\nStart with a consultation or the AI Concierge: share your passport bio page and latest entry/visa stamp, and we outline the next step before you pay for the wrong process.",
       features: [
         {
           icon: Shield,
-          title: "Expert Knowledge",
-          description: "Up-to-date knowledge of Thai immigration laws and regulations.",
+          title: "Case-based guidance",
+          description: "Advice matched to your passport, current stamp, and purpose of stay — not a one-size checklist.",
         },
         {
           icon: Clock,
-          title: "Timely Processing",
-          description: "Ensure your visa applications are submitted on time.",
+          title: "Extensions and renewals",
+          description: "Support for extension timing and document packs so you submit while still eligible.",
+        },
+        {
+          icon: FileText,
+          title: "Supporting documents",
+          description: "Coordination with certified translation and police clearance when those papers are required.",
+        },
+        {
+          icon: CheckCircle,
+          title: "Clear next steps",
+          description: "You get a practical sequence — what to prepare, where to submit, and what to expect after filing.",
         },
       ],
       requirements: [
-        "Valid passport with sufficient validity",
-        "Completed visa application forms",
-        "Required supporting documents (varies by visa type)",
-        "Financial proof (for certain visa types)",
-        "Medical certificate (for some visa types)",
+        "Valid passport with sufficient remaining validity",
+        "Current entry stamp or visa evidence",
+        "Completed application forms for your visa type",
+        "Supporting documents specific to the visa path (financial proof, medical certificate, etc.)",
+        "Contact channel for updates (LINE, WhatsApp, phone, or email)",
       ],
       processSteps: [
         {
-          title: "Step 1: Visa Consultation",
-          description: "Consultation to determine the best visa type for your situation and requirements.",
+          title: "Step 1: Visa consultation",
+          description: "We review your situation and identify the correct visa or extension path before gathering paperwork.",
         },
         {
-          title: "Step 2: Document Preparation",
-          description: "We help gather and prepare all required documents specific to your visa type.",
+          title: "Step 2: Document preparation",
+          description: "Prepare forms and supporting documents. Translations or police clearance are added only when required.",
         },
         {
-          title: "Step 3: Application Submission",
-          description: "Submit your visa application at the appropriate immigration office or embassy.",
+          title: "Step 3: Application submission",
+          description: "Submit at the appropriate immigration office or embassy with a clear appointment plan.",
         },
         {
-          title: "Step 4: Follow-up & Collection",
-          description: "We track your application and assist with visa collection and any follow-up requirements.",
+          title: "Step 4: Follow-up and collection",
+          description: "Track the application, handle follow-up requests, and assist with collection or next-status steps.",
         },
       ],
       documents: {
         foreigner: [
           "Valid Passport",
           "Visa Application Forms",
-          "Financial Proof (bank statements, income proof)",
+          "Financial Proof (bank statements, income proof) when required",
           "Medical Certificate (if required)",
           "Supporting Documents (varies by visa type)",
         ],
@@ -848,7 +885,7 @@ const getServiceContent = (slug: string): ServiceDetailContent => {
       subtitle:
         "Simple per-page document translation with a fixed price — book online and pay when you submit your pages.",
       overview:
-        "Basic Translation is for straightforward page-by-page work when you already know how many pages you need. Upload clear scans or photos, pay the fixed per-page rate, and receive your translation. If a government office, embassy, or the MFA requires certified or legalized documents, use Translation Services instead.",
+        "Basic Translation is for straightforward page-by-page work when you already know how many pages you need. Upload clear scans or photos, pay the fixed per-page rate, and receive your translation — without waiting for a custom certified package quote.\n\nUse this service for personal or internal documents where a government office, embassy, or the MFA does not require certification. If your receiving office needs certified translation or MFA legalisation, book Translation Services instead so the certification level matches the filing.\n\nSame-day turnaround is typical when scans are clear. Poor photos or complex layouts may take longer; your confirmation email notes the expected delivery.",
       features: [
         {
           icon: Zap,
@@ -860,11 +897,22 @@ const getServiceContent = (slug: string): ServiceDetailContent => {
           title: "Same-day turnaround",
           description: "Clear scans are typically completed the same day.",
         },
+        {
+          icon: FileText,
+          title: "Online upload",
+          description: "No office visit required — attach clear scans or photos at booking.",
+        },
+        {
+          icon: Award,
+          title: "Upgrade path when needed",
+          description: "If an office later requires certification or MFA legalisation, move to Translation Services without starting from scratch.",
+        },
       ],
       requirements: [
         "Clear scan or photo of each page to translate",
         "Source and target language",
         "Intended use (personal, internal, or official — official filings may need certified translation)",
+        "Exact spelling notes for names, dates, and stamps that must stay unchanged",
       ],
       processSteps: [
         {
@@ -879,11 +927,16 @@ const getServiceContent = (slug: string): ServiceDetailContent => {
           title: "Receive your translation",
           description: "We return the translated pages. Ask us if you later need certification or MFA legalization.",
         },
+        {
+          title: "Optional certification upgrade",
+          description: "If a receiving office rejects uncertified pages, book Translation Services for the certified or legalised version.",
+        },
       ],
       documents: {
         foreigner: [
           "Clear scan or photo of each page",
           "Notes on names, dates, or stamps that must stay exact",
+          "Receiving-office rules if you are unsure whether certification is required",
         ],
       },
       processingTime: "Same day",
@@ -1124,7 +1177,9 @@ export default async function ServiceDetailPage({
               overview={
                 <div className="space-y-8">
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Service Overview</h2>
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                      {locale === "th" ? "ภาพรวมบริการ" : "Service Overview"}
+                    </h2>
                     <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-gray-700 dark:text-gray-300">
                       {content.overview}
                     </p>
@@ -1157,9 +1212,13 @@ export default async function ServiceDetailPage({
                   {content.pricingSections && content.pricingSections.length > 0 ? (
                     <div className="space-y-10 border-t border-gray-200 pt-10 dark:border-gray-700">
                       <div>
-                        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Service fees</h2>
+                        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                          {locale === "th" ? "ค่าบริการ" : "Service fees"}
+                        </h2>
                         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                          Transparent service rates. DLT government fees are separate.
+                          {locale === "th"
+                            ? "อัตราค่าบริการชัดเจน ค่าธรรมเนียมหน่วยงานราชการคิดแยก"
+                            : "Transparent service rates. DLT government fees are separate."}
                         </p>
                       </div>
                       {content.pricingSections.map((section, sIdx) => (
@@ -1328,6 +1387,7 @@ export default async function ServiceDetailPage({
                   conciergeBody: tSeo("conciergeCtaBody"),
                   conciergeButton: tSeo("conciergeCtaButton"),
                   bookRelated: t("bookThisService"),
+                  lineCta: `LINE ${site.line}`,
                 }}
               />
             ) : null}
@@ -1347,7 +1407,15 @@ export default async function ServiceDetailPage({
                   ? t("marriageHelpBlurb")
                   : slug === "vehicle-registration"
                     ? t("vehicleRegistrationHelpBlurb")
-                    : undefined
+                    : slug === "driver-license"
+                      ? t("driverLicenseHelpBlurb")
+                      : slug === "translation-services" || slug === "basic-translation"
+                        ? t("translationHelpBlurb")
+                        : slug === "police-clearance"
+                          ? t("policeClearanceHelpBlurb")
+                          : slug === "car-motorbike-finder-selling-service"
+                            ? t("vehicleFinderHelpBlurb")
+                            : t("defaultHelpBlurb")
               }
             />
           </div>

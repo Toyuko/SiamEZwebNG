@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { getLocale } from "next-intl/server";
 import { LanguageSwitcher } from "@/components/portal/LanguageSwitcher";
@@ -6,11 +5,6 @@ import { resolveDirectoryAccess } from "@/data-access/directory";
 import { getDirectoryCopy } from "@/lib/directory/copy";
 
 export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Office Directory",
-  description: "Find Thai government offices for licences, immigration, marriage registration, and related visits.",
-};
 
 export default async function DirectoryLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();

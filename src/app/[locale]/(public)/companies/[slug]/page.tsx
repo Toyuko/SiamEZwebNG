@@ -76,7 +76,7 @@ export default async function PublicCompanyProfilePage({
           {company.bannerImage ? (
             <Image
               src={company.bannerImage}
-              alt=""
+              alt={`${company.companyName} banner`}
               fill
               sizes="100vw"
               className="object-cover"

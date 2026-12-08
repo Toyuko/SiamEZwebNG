@@ -5,11 +5,13 @@ import {
   DRIVER_LICENSE_DEPOSIT_PERCENT,
   isYesAnswer,
   normalizeDriverLicenseRequirements,
+  resolveServiceLocation,
   type LicenseAddons,
   type LicenseServiceCategory,
   type LicenseVehicleType,
   type ResidentialCertificatePlan,
 } from "@/lib/driver-license-booking";
+import { driverLicenseCountryOptions } from "@/config/driver-license-countries";
 import { driverLicenseQuoteQuestions } from "@/config/pricing/driver-license";
 import type { WizardConfig } from "./types";
 import { contactFields, notesField, quoteReviewStep, depositPaymentMethodAppointmentField } from "./shared";
@@ -31,16 +33,18 @@ export function buildDriverLicenseFormData(
 ): Record<string, unknown> {
   const normalized = normalizeDriverLicenseRequirements(values);
   const category = normalized.category as LicenseServiceCategory;
+  const serviceLocation = resolveServiceLocation(normalized.serviceLocation);
   const vehicleType =
     category === "idp" ? null : ((normalized.vehicleType as LicenseVehicleType) || null);
   const residentialCertificate = asResidentialPlan(normalized.residentialCertificate);
   const addons: LicenseAddons = {
-    translationLetter: Boolean(normalized.addonTranslationLetter),
+    translationLetter:
+      category === "conversion" && Boolean(normalized.addonTranslationLetter),
     addressCertificate:
       residentialCertificate === "need_help" || Boolean(normalized.addonAddressCertificate),
   };
-  const basePriceThb = computeBasePriceThb(category, vehicleType);
-  const addonsTotalThb = computeAddonsTotalThb(addons);
+  const basePriceThb = computeBasePriceThb(category, vehicleType, serviceLocation);
+  const addonsTotalThb = computeAddonsTotalThb(addons, vehicleType);
   const totalThb = basePriceThb + addonsTotalThb;
   const depositThb = computeDepositThb(totalThb);
   return {
@@ -48,15 +52,25 @@ export function buildDriverLicenseFormData(
     email: values.email,
     phone: values.phone,
     notes: trimOrUndefined(values.notes),
+    nationality: trimOrUndefined(values.nationality),
     depositPaymentMethod: values.depositPaymentMethod ?? "online",
     driverLicense: {
       category,
+      serviceLocation,
+      province: trimOrUndefined(normalized.province),
+      city: trimOrUndefined(normalized.city),
       vehicleType,
       hasForeignLicense: isYesAnswer(normalized.hasForeignLicense),
+      foreignLicenseCountry:
+        category === "conversion"
+          ? trimOrUndefined(normalized.foreignLicenseCountry)
+          : undefined,
+      nationality: trimOrUndefined(values.nationality),
       residentialCertificate,
       fitToDrive: isYesAnswer(normalized.fitToDrive),
       addons,
       appointmentDate: values.appointmentDate,
+      preferredTime: trimOrUndefined(values.preferredTime),
       depositPaymentMethod: values.depositPaymentMethod ?? "online",
       basePriceThb,
       addonsTotalThb,
@@ -118,16 +132,28 @@ export const driverLicenseWizard: WizardConfig = {
         },
         ...driverLicenseQuoteQuestions,
         {
+          name: "foreignLicenseCountry",
+          type: "select",
+          label: "Which country issued your foreign license?",
+          required: true,
+          presentation: "native",
+          showWhen: { field: "category", equals: "conversion" },
+          options: driverLicenseCountryOptions(),
+        },
+        {
           name: "nationality",
           type: "text",
-          label: "Nationality (optional)",
+          label: "Nationality",
+          required: true,
           placeholder: "e.g. Canadian",
         },
         {
           name: "addonTranslationLetter",
           type: "checkbox",
           label: "Add translation letter (+1,500 THB)",
-          description: "Useful when your documents need an official Thai translation.",
+          description:
+            "Required when your foreign license is not in English. Auto-selected for non-English-speaking countries.",
+          showWhen: { field: "category", equals: "conversion" },
         },
       ],
     },
@@ -154,9 +180,20 @@ export const driverLicenseWizard: WizardConfig = {
           type: "date",
           label: "Preferred appointment date",
           description:
-            "Preferred date — pending confirmation. Weekdays only, at least 3 days ahead.",
+            "Preferred date — pending confirmation. Weekdays only (no weekends or Thai public holidays), at least 3 days ahead.",
           required: true,
           customValidate: "driverLicenseAppointment",
+        },
+        {
+          name: "preferredTime",
+          type: "select",
+          label: "Preferred time (optional)",
+          description: "We'll confirm the exact slot with you.",
+          presentation: "cards",
+          options: [
+            { value: "morning", label: "Morning", description: "09:00–12:00" },
+            { value: "afternoon", label: "Afternoon", description: "13:00–16:00" },
+          ],
         },
         {
           ...depositPaymentMethodAppointmentField,
@@ -171,7 +208,7 @@ export const driverLicenseWizard: WizardConfig = {
             {
               value: "office_cash",
               label: "Pay at the office",
-              description: "Cash at SiamEZ Bangkok on appointment day",
+              description: "Cash at SiamEZ Bangkok office",
             },
           ],
         },

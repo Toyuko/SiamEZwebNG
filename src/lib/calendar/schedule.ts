@@ -371,6 +371,7 @@ export function jobMatchesFilters(job: CalendarJobRecord, filters: CalendarFilte
     job.caseNumber,
     job.caseId,
     job.serviceName,
+    job.staffName,
     job.location,
     job.province,
   ]
@@ -416,6 +417,123 @@ export function calendarSummary(jobs: CalendarJobRecord[]) {
       .map(([name, count]) => ({ ...provinceStyle(name === "Province needed" ? null : name), name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
   };
+}
+
+/** Index scheduled jobs by Bangkok calendar date for O(1) day lookups. */
+export function indexJobsByDate(jobs: CalendarJobRecord[]): Map<string, CalendarJobRecord[]> {
+  const byDate = new Map<string, CalendarJobRecord[]>();
+  for (const job of jobs) {
+    if (!job.start) continue;
+    const date = bangkokDateInputValue(new Date(job.start));
+    const list = byDate.get(date);
+    if (list) list.push(job);
+    else byDate.set(date, [job]);
+  }
+  for (const list of byDate.values()) {
+    list.sort((a, b) => {
+      if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+      return (a.start ?? "").localeCompare(b.start ?? "");
+    });
+  }
+  return byDate;
+}
+
+export function jobsOnDateFromIndex(
+  byDate: Map<string, CalendarJobRecord[]>,
+  date: string
+): CalendarJobRecord[] {
+  return byDate.get(date) ?? [];
+}
+
+/** Staff workload counts for the currently visible (filtered) job set. */
+export function staffWorkloadCounts(jobs: CalendarJobRecord[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    if (isHiddenCalendarStatus(job.status) || job.status === "cancelled") continue;
+    const key = job.staffId ?? "tbd";
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export type DailyOpsSummary = {
+  total: number;
+  completed: number;
+  upcoming: number;
+  cancelled: number;
+  unassigned: number;
+  attention: number;
+};
+
+/** Summarise one day's jobs. Pass jobs already limited to that day. */
+export function summarizeDayJobs(dayJobs: CalendarJobRecord[], nowMinutes: number): DailyOpsSummary {
+  let completed = 0;
+  let upcoming = 0;
+  let cancelled = 0;
+  let unassigned = 0;
+  let attention = 0;
+  for (const job of dayJobs) {
+    if (job.status === "cancelled" || job.status === "refunded" || job.status === "refund_pending") {
+      cancelled += 1;
+      continue;
+    }
+    if (job.status === "completed") {
+      completed += 1;
+      continue;
+    }
+    if (!job.staffId) unassigned += 1;
+    if (!job.province || job.status === "pending_docs" || job.allDay) attention += 1;
+    if (!job.allDay && job.start) {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: JOB_INTAKE_TIMEZONE,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date(job.start));
+      const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "0");
+      const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0");
+      if (hour * 60 + minute >= nowMinutes) upcoming += 1;
+    } else {
+      upcoming += 1;
+    }
+  }
+  return {
+    total: dayJobs.length,
+    completed,
+    upcoming,
+    cancelled,
+    unassigned,
+    attention,
+  };
+}
+
+/**
+ * Compact day summary for the ops strip. Counts use the filtered job set
+ * already on screen — never invents numbers.
+ */
+export function dailyOpsSummary(
+  jobs: CalendarJobRecord[],
+  date: string,
+  nowMinutes: number
+): DailyOpsSummary {
+  return summarizeDayJobs(jobsOnDate(jobs, date), nowMinutes);
+}
+
+/** Visual status marker that does not rely on colour alone. */
+export function calendarStatusMarker(status: string, allDay: boolean): {
+  label: string;
+  borderStyle: "solid" | "dashed" | "dotted";
+  badge: string | null;
+} {
+  if (status === "cancelled" || status === "refunded" || status === "refund_pending") {
+    return { label: "Cancelled", borderStyle: "dashed", badge: "✕" };
+  }
+  if (status === "completed") return { label: "Completed", borderStyle: "solid", badge: "✓" };
+  if (allDay) return { label: "Time TBD", borderStyle: "dotted", badge: "?" };
+  if (status === "confirmed") return { label: "Confirmed", borderStyle: "solid", badge: null };
+  if (status === "in_progress") return { label: "In progress", borderStyle: "solid", badge: "•" };
+  if (status === "pending_docs") return { label: "Docs needed", borderStyle: "dashed", badge: "!" };
+  return { label: status.replace(/_/g, " "), borderStyle: "solid", badge: null };
 }
 
 export function toPublicSlot(input: {

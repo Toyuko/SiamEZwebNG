@@ -17,7 +17,11 @@ describe("pricing engine", () => {
   it("calculates base service only (driver license conversion car)", () => {
     const result = calculateQuote({
       config: driverLicensePricing,
-      requirements: { category: "conversion", vehicleType: "car" },
+      requirements: {
+        category: "conversion",
+        vehicleType: "car",
+        serviceLocation: "bangkok",
+      },
     });
     expect(result.quoteType).toBe("calculated");
     expect(result.total).toBe(thbToSatang(4_500));
@@ -31,12 +35,13 @@ describe("pricing engine", () => {
       requirements: {
         category: "conversion",
         vehicleType: "car",
+        serviceLocation: "bangkok",
         addonTranslationLetter: true,
         addonAddressCertificate: true,
       },
     });
-    expect(result.total).toBe(thbToSatang(4_500 + 1500 + 2500));
-    expect(result.addOnsTotal).toBe(thbToSatang(1500 + 2500));
+    expect(result.total).toBe(thbToSatang(4_500 + 1500 + 2000));
+    expect(result.addOnsTotal).toBe(thbToSatang(1500 + 2000));
   });
 
   it("prices conversion at 4,500 THB when the customer has a country license and residential certificate", () => {
@@ -47,10 +52,58 @@ describe("pricing engine", () => {
         residentialCertificate: "self",
         fitToDrive: "yes",
         vehicleType: "car",
+        serviceLocation: "bangkok",
       },
     });
     expect(result.total).toBe(thbToSatang(4_500));
-    expect(result.lineItems.map((l) => l.id)).toEqual(["conversion-car"]);
+    expect(result.lineItems.map((l) => l.id)).toEqual(["conversion-car-bkk"]);
+  });
+
+  it("prices conversion at 6,000 THB outside Bangkok", () => {
+    const result = calculateQuote({
+      config: driverLicensePricing,
+      requirements: {
+        category: "conversion",
+        vehicleType: "car",
+        province: "Chiang Mai",
+        city: "Mueang Chiang Mai",
+      },
+    });
+    expect(result.total).toBe(thbToSatang(6_000));
+    expect(result.lineItems.map((l) => l.id)).toEqual(["conversion-car-outside"]);
+  });
+
+  it("prices IDP and renewal at 6,000 THB outside Bangkok", () => {
+    expect(
+      calculateQuote({
+        config: driverLicensePricing,
+        requirements: { category: "idp", province: "Phuket", city: "Patong" },
+      }).total
+    ).toBe(thbToSatang(6_000));
+    expect(
+      calculateQuote({
+        config: driverLicensePricing,
+        requirements: {
+          category: "renewal",
+          vehicleType: "bike",
+          province: "Chon Buri",
+          city: "Pattaya",
+        },
+      }).total
+    ).toBe(thbToSatang(6_000));
+  });
+
+  it("keeps new-license prices the same outside Bangkok", () => {
+    const result = calculateQuote({
+      config: driverLicensePricing,
+      requirements: {
+        category: "apply_new",
+        vehicleType: "car",
+        province: "Chiang Mai",
+        city: "Hang Dong",
+      },
+    });
+    expect(result.total).toBe(thbToSatang(15_000));
   });
 
   it("adds the residential-certificate fee when help is needed", () => {
@@ -61,10 +114,26 @@ describe("pricing engine", () => {
         residentialCertificate: "need_help",
         fitToDrive: "yes",
         vehicleType: "car",
+        serviceLocation: "bangkok",
       },
     });
-    expect(result.total).toBe(thbToSatang(4_500 + 2500));
-    expect(result.addOnsTotal).toBe(thbToSatang(2500));
+    expect(result.total).toBe(thbToSatang(4_500 + 2000));
+    expect(result.addOnsTotal).toBe(thbToSatang(2000));
+  });
+
+  it("charges two residential certificates when both licenses need help", () => {
+    const result = calculateQuote({
+      config: driverLicensePricing,
+      requirements: {
+        hasForeignLicense: "yes",
+        residentialCertificate: "need_help",
+        fitToDrive: "yes",
+        vehicleType: "both",
+        serviceLocation: "bangkok",
+      },
+    });
+    expect(result.total).toBe(thbToSatang(4_500 + 4000));
+    expect(result.addOnsTotal).toBe(thbToSatang(4000));
   });
 
   it("applies conditional pricing (marriage foreign + translation)", () => {

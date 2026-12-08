@@ -48,6 +48,7 @@ import {
   validateWizardDocument,
 } from "@/lib/documents";
 import { trackEvent } from "@/lib/analytics";
+import { isEnglishSpeakingLicenseCountry } from "@/config/driver-license-countries";
 import { site } from "@/config/site";
 import { cn } from "@/lib/utils";
 
@@ -129,6 +130,7 @@ function WizardEngineInner({
   const locale = useLocale();
   const storageKey = autosaveStorageKey(serviceSlug, config.autosaveKey);
   const hydratedRef = useRef(false);
+  const lastForeignLicenseCountryRef = useRef<string>("");
 
   const [stepIndex, setStepIndex] = useState(0);
   const [documents, setDocuments] = useState<WizardDocumentMeta[]>([]);
@@ -168,6 +170,24 @@ function WizardEngineInner({
   useEffect(() => {
     trackEvent("booking_started", { slug: serviceSlug, service_id: service.id });
   }, [service.id, serviceSlug]);
+
+  // Foreign-license conversion: auto-select translation letter when country changes to non-English.
+  useEffect(() => {
+    if (serviceSlug !== "driver-license") return;
+    if (watchedValues.category !== "conversion") {
+      lastForeignLicenseCountryRef.current = "";
+      return;
+    }
+    const country =
+      typeof watchedValues.foreignLicenseCountry === "string"
+        ? watchedValues.foreignLicenseCountry
+        : "";
+    if (!country || country === lastForeignLicenseCountryRef.current) return;
+    lastForeignLicenseCountryRef.current = country;
+    if (!isEnglishSpeakingLicenseCountry(country)) {
+      setValue("addonTranslationLetter", true, { shouldDirty: true, shouldValidate: false });
+    }
+  }, [serviceSlug, setValue, watchedValues.category, watchedValues.foreignLicenseCountry]);
 
   // Hydrate from localStorage once
   useEffect(() => {

@@ -166,7 +166,7 @@ export function ServiceDetailSidebar({
           </div>
           <h3 className="mb-2 text-lg font-semibold">{t("needHelp")}</h3>
           <p className="mb-6 text-sm text-white/80">
-            {helpDescription ?? "Our visa experts are ready to answer your questions."}
+            {helpDescription ?? t("defaultHelpBlurb")}
           </p>
           <div className="space-y-3">
             <a

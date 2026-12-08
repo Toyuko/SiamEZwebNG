@@ -2,11 +2,22 @@ import { Link } from "@/i18n/navigation";
 import { listPublicAvailability } from "@/data-access/company-calendar";
 import { calendarAnchor, calendarRange, monthGridDates, shiftAnchor } from "@/lib/calendar/schedule";
 import { provinceChipStyle, provinceStyle } from "@/lib/calendar/provinces";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
-export const metadata = {
-  title: "Availability | SiamEZ",
-  description: "See when SiamEZ is booked in Thailand. Customer details are not shown.",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  return buildPageMetadata({
+    locale,
+    path: "/calendar",
+    title: "Availability calendar",
+    description: "See when SiamEZ is booked in Thailand. Customer details are not shown.",
+    noindex: true,
+  });
+}
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 

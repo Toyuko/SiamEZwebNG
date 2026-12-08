@@ -3,9 +3,11 @@ import { setRequestLocale } from "next-intl/server";
 import { getTranslations } from "next-intl/server";
 import { getPublicFreelancerBySlug } from "@/data-access/freelancer";
 import { FreelancerPublicProfileClient } from "./FreelancerPublicProfileClient";
-import { site } from "@/config/site";
 import { Link } from "@/i18n/navigation";
-import { canonicalUrl, languageAlternates } from "@/lib/seo/urls";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+
+/** Always read the database so a profile saved in the app shows up here immediately. */
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -27,26 +29,14 @@ export async function generateMetadata({
   const description =
     profile.bio?.slice(0, 160) ||
     t("profileMetaDescription", { name, title: profile.title ?? t("freelancerBadge") });
-  const path = `/freelancers/${profile.slug}`;
-  const url = canonicalUrl(locale, path);
 
-  return {
+  return buildPageMetadata({
+    locale,
+    path: `/freelancers/${profile.slug}`,
     title,
     description,
-    alternates: {
-      canonical: url,
-      languages: languageAlternates(path),
-    },
-    openGraph: {
-      title: `${title} | ${site.name}`,
-      description,
-      url,
-      siteName: site.name,
-      locale: locale === "th" ? "th_TH" : "en_US",
-      type: "profile",
-      ...(profile.user.image ? { images: [{ url: profile.user.image }] } : {}),
-    },
-  };
+    ogImage: profile.user.image || undefined,
+  });
 }
 
 export default async function FreelancerPublicProfilePage({

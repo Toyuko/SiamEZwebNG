@@ -20,6 +20,33 @@ import { fill, getDirectoryCopy, type DirectoryCopy } from "@/lib/directory/copy
 import { hasActiveDirectoryFilters, parseDirectoryQuery } from "@/lib/directory/search";
 import { provincesByRegion } from "@/lib/directory/provinces";
 import { isVerificationStale } from "@/lib/directory/constants";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { JsonLdScript } from "@/components/seo/JsonLd";
+import { breadcrumbListJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
+import { canonicalUrl } from "@/lib/seo/urls";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const isThai = locale === "th";
+  return buildPageMetadata({
+    locale,
+    path: "/directory",
+    title: isThai ? "ไดเรกทอรีสำนักงานราชการไทย" : "Thai Government Office Directory",
+    description: isThai
+      ? "ค้นหาสำนักงานราชการไทยสำหรับใบขับขี่ ตรวจคนเข้าเมือง จดทะเบียนสมรส และงานราชการที่เกี่ยวข้อง"
+      : "Find Thai government offices for licences, immigration, marriage registration, and related visits.",
+    keywords: [
+      "Thai government office directory",
+      "DLT office Bangkok",
+      "immigration office Thailand",
+      "Amphur marriage registration",
+    ],
+  });
+}
 
 export default async function DirectoryPage({
   searchParams,
@@ -70,6 +97,38 @@ export default async function DirectoryPage({
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
+      <JsonLdScript
+        data={[
+          webPageJsonLd({
+            url: canonicalUrl(locale, "/directory"),
+            name: copy.brand,
+            description: copy.subtitle,
+            locale,
+          }),
+          breadcrumbListJsonLd([
+            { name: "SiamEZ", url: canonicalUrl(locale, "") },
+            { name: copy.brand, url: canonicalUrl(locale, "/directory") },
+          ]),
+        ]}
+      />
+      <header className="mb-6 space-y-3">
+        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{copy.brand}</h1>
+        <p className="max-w-2xl text-sm text-muted-foreground md:text-base">{copy.subtitle}</p>
+        <nav aria-label={locale === "th" ? "บริการที่เกี่ยวข้อง" : "Related SiamEZ services"} className="flex flex-wrap gap-2 text-sm">
+          <Link href="/services/driver-license" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "ใบขับขี่" : "Driver's licence"}
+          </Link>
+          <Link href="/services/marriage-registration" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "จดทะเบียนสมรส" : "Marriage registration"}
+          </Link>
+          <Link href="/services/translation-services" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "แปลเอกสาร" : "Certified translation"}
+          </Link>
+          <Link href="/services/vehicle-registration" className="rounded-full border border-border bg-white px-3 py-1.5 font-medium text-siam-blue hover:border-siam-blue dark:bg-slate-950">
+            {locale === "th" ? "จดทะเบียนรถ" : "Vehicle registration"}
+          </Link>
+        </nav>
+      </header>
       <form className="space-y-4" method="get">
         <SearchBox defaultValue={query.q} placeholder={copy.searchPlaceholder} label={copy.search} />
         {view !== "list" ? <input type="hidden" name="view" value={view} /> : null}

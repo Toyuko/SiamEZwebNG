@@ -13,7 +13,6 @@ import { CaseCreateFollowUpButton } from "@/components/admin/CaseCreateFollowUpB
 import { formatCurrency } from "@/lib/utils";
 import { invoiceStatusLabel } from "@/lib/invoices/status";
 import type { CaseStatus } from "@prisma/client";
-import type { Case, CaseNote, User, StaffAssignment, Payment, Invoice, Quote } from "@prisma/client";
 
 const FOLLOW_UP_READY_STATUSES = new Set<CaseStatus>([
   "completed",
@@ -45,18 +44,26 @@ type LeanUser = {
   name: string | null;
   email: string;
   phone?: string | null;
-  role?: User["role"];
 };
 
-type CaseWithRelations = Case & {
+type CaseActionData = {
+  status: CaseStatus;
+  userId: string | null;
+  serviceId: string | null;
   user: LeanUser | null;
-  service: { id: string; name: string; priceAmount: number | null; slug?: string } | null;
-  quotes: Quote[];
-  staffAssignments: (StaffAssignment & { user: LeanUser })[];
-  caseNotes: (CaseNote & { user: { name: string | null; email: string } })[];
-  documents: { id: string; name: string; documentType: string | null }[];
-  payments: Payment[];
-  invoices: Invoice[];
+  service: { id: string; name: string; slug?: string | null; priceAmount: number | null } | null;
+  staffAssignments: { userId: string }[];
+  quotes: { id: string; amount: number; currency: string; status: string }[];
+  payments: { id: string; amount: number; currency: string; status: string }[];
+  invoices: { id: string; amount: number; currency: string; status: string }[];
+};
+
+type NoteRow = {
+  id: string;
+  content: string;
+  isInternal: boolean;
+  createdAt: Date | string;
+  user: { name: string | null; email: string };
 };
 
 type StaffUser = { id: string; name: string | null; email: string };
@@ -111,9 +118,9 @@ export function CaseDetailClient({
   labels: labelsProp,
 }: {
   caseId: string;
-  caseNotes: (CaseNote & { user: { name: string | null; email: string } })[];
+  caseNotes: NoteRow[];
   staffUsers: StaffUser[];
-  caseData?: CaseWithRelations;
+  caseData?: CaseActionData;
   labels?: Partial<Labels>;
 }) {
   const labels = { ...DEFAULT_LABELS, ...labelsProp };

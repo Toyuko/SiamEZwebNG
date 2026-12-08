@@ -16,6 +16,8 @@ export async function generateMetadata({
     path: "/delete-account",
     title: t("metaTitle"),
     description: t("metaDescription", { days: getAccountDeletionProcessingDays() }),
+    // Keep reachable for app-store account-deletion requirements, but do not chase rankings.
+    noindex: true,
   });
 }
 

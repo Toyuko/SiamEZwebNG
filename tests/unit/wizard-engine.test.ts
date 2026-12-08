@@ -240,23 +240,25 @@ describe("specialty formData transforms", () => {
     expect(dl.basePriceThb).toBe(4_500);
     expect(dl.addonsTotalThb).toBe(1500);
     expect(dl.totalThb).toBe(6_000);
-    expect(dl.depositThb).toBe(1_500);
-    expect(dl.remainingThb).toBe(4_500);
+    expect(dl.depositThb).toBe(4_500);
+    expect(dl.remainingThb).toBe(1_500);
     expect(dl.currency).toBe("THB");
     expect(dl.addons.translationLetter).toBe(true);
     expect(dl.addons.addressCertificate).toBe(false);
   });
 
-  it("quotes 4,500 THB with a 25% deposit for own license + self residential certificate", () => {
+  it("quotes 4,500 THB with a 75% deposit for own license + self residential certificate", () => {
     const payload = buildDriverLicenseFormData({
       name: "Ada",
       email: "ada@example.com",
       phone: "+66",
+      nationality: "Canadian",
       hasForeignLicense: "yes",
       residentialCertificate: "self",
       fitToDrive: "yes",
       vehicleType: "both",
       appointmentDate: "2026-08-10",
+      preferredTime: "morning",
     });
     const dl = payload.driverLicense as {
       category: string;
@@ -267,15 +269,70 @@ describe("specialty formData transforms", () => {
       depositPercent: number;
       hasForeignLicense: boolean;
       residentialCertificate: string;
+      nationality?: string;
+      preferredTime?: string;
     };
     expect(dl.category).toBe("conversion");
     expect(dl.hasForeignLicense).toBe(true);
     expect(dl.residentialCertificate).toBe("self");
+    expect(dl.nationality).toBe("Canadian");
+    expect(dl.preferredTime).toBe("morning");
     expect(dl.basePriceThb).toBe(4_500);
     expect(dl.totalThb).toBe(4_500);
-    expect(dl.depositPercent).toBe(25);
-    expect(dl.depositThb).toBe(1_125);
-    expect(dl.remainingThb).toBe(3_375);
+    expect(dl.depositPercent).toBe(75);
+    expect(dl.depositThb).toBe(3_375);
+    expect(dl.remainingThb).toBe(1_125);
+  });
+
+  it("charges 4,000 THB for residential certificates when both licenses need help", () => {
+    const payload = buildDriverLicenseFormData({
+      name: "Ada",
+      email: "ada@example.com",
+      phone: "+66",
+      nationality: "German",
+      category: "conversion",
+      serviceLocation: "bangkok",
+      foreignLicenseCountry: "DE",
+      residentialCertificate: "need_help",
+      vehicleType: "both",
+      appointmentDate: "2026-08-10",
+    });
+    const dl = payload.driverLicense as {
+      addonsTotalThb: number;
+      totalThb: number;
+      foreignLicenseCountry?: string;
+      addons: { addressCertificate: boolean };
+    };
+    expect(dl.foreignLicenseCountry).toBe("DE");
+    expect(dl.addons.addressCertificate).toBe(true);
+    expect(dl.addonsTotalThb).toBe(4_000);
+    expect(dl.totalThb).toBe(8_500);
+  });
+
+  it("quotes 6,000 THB for conversion outside Bangkok", () => {
+    const payload = buildDriverLicenseFormData({
+      name: "Ada",
+      email: "ada@example.com",
+      phone: "+66",
+      nationality: "German",
+      category: "conversion",
+      province: "Chiang Mai",
+      city: "Mueang Chiang Mai",
+      vehicleType: "car",
+      appointmentDate: "2026-08-10",
+    });
+    const dl = payload.driverLicense as {
+      serviceLocation: string;
+      province?: string;
+      city?: string;
+      basePriceThb: number;
+      totalThb: number;
+    };
+    expect(dl.province).toBe("Chiang Mai");
+    expect(dl.city).toBe("Mueang Chiang Mai");
+    expect(dl.serviceLocation).toBe("outside_bangkok");
+    expect(dl.basePriceThb).toBe(6_000);
+    expect(dl.totalThb).toBe(6_000);
   });
 
   it("prices apply_new the same as conversion", () => {

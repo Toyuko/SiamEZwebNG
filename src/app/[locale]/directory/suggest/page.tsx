@@ -3,6 +3,22 @@ import { getLocale } from "next-intl/server";
 import { SuggestOfficeForm } from "@/components/directory/ContributeForms";
 import { listActiveCategories, resolveDirectoryAccess } from "@/data-access/directory";
 import { getDirectoryCopy } from "@/lib/directory/copy";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  return buildPageMetadata({
+    locale,
+    path: "/directory/suggest",
+    title: "Suggest an office",
+    description: "Staff-only form to suggest a Thai government office for the SiamEZ directory.",
+    noindex: true,
+  });
+}
 
 export default async function SuggestOfficePage() {
   const locale = await getLocale();

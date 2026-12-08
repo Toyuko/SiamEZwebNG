@@ -57,7 +57,7 @@ export function FeaturedServicesRow({
                 {service.thumbnailImage ? (
                   <Image
                     src={cardImageSrc(service.thumbnailImage)}
-                    alt=""
+                    alt={service.name}
                     fill
                     sizes="(max-width: 640px) 100vw, 40vw"
                     className="object-cover"

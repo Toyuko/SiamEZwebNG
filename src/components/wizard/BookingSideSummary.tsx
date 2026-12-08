@@ -39,11 +39,24 @@ export function BookingSideSummary({
   paymentChoice,
 }: BookingSideSummaryProps) {
   const category = labelFor(values.category, CATEGORY_LABELS);
+  const province =
+    typeof values.province === "string" && values.province.trim()
+      ? values.province.trim()
+      : labelFor(values.serviceLocation, {
+          bangkok: "Bangkok",
+          outside_bangkok: "Outside Bangkok",
+        });
+  const city =
+    typeof values.city === "string" && values.city.trim() ? values.city.trim() : null;
   const vehicle = labelFor(values.vehicleType, VEHICLE_LABELS);
   const appointment =
     typeof values.appointmentDate === "string" && values.appointmentDate
       ? values.appointmentDate
       : null;
+  const preferredTime = labelFor(values.preferredTime, {
+    morning: "Morning (09:00–12:00)",
+    afternoon: "Afternoon (13:00–16:00)",
+  });
 
   const plan = quote?.paymentPlan;
   const dueNow =
@@ -68,6 +81,18 @@ export function BookingSideSummary({
               <dd className="font-medium text-siam-ink">{category}</dd>
             </div>
           ) : null}
+          {province ? (
+            <div>
+              <dt className="text-[#64748B]">Province</dt>
+              <dd className="font-medium text-siam-ink">{province}</dd>
+            </div>
+          ) : null}
+          {city ? (
+            <div>
+              <dt className="text-[#64748B]">City / district</dt>
+              <dd className="font-medium text-siam-ink">{city}</dd>
+            </div>
+          ) : null}
           {vehicle ? (
             <div>
               <dt className="text-[#64748B]">Vehicle</dt>
@@ -78,6 +103,12 @@ export function BookingSideSummary({
             <div>
               <dt className="text-[#64748B]">Preferred date</dt>
               <dd className="font-medium text-siam-ink">{appointment}</dd>
+            </div>
+          ) : null}
+          {preferredTime ? (
+            <div>
+              <dt className="text-[#64748B]">Preferred time</dt>
+              <dd className="font-medium text-siam-ink">{preferredTime}</dd>
             </div>
           ) : null}
         </dl>
@@ -110,7 +141,7 @@ export function BookingSideSummary({
         )}
 
         <p className="mt-4 text-[11px] leading-relaxed text-[#64748B]">
-          Deposit is typically 25% now. Remaining balance is due after you get your license.
+          Deposit is typically 75% now. Remaining balance is due after you get your license.
         </p>
       </div>
     </aside>

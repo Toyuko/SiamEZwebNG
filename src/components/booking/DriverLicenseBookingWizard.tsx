@@ -23,8 +23,8 @@ import {
   DRIVER_LICENSE_DEPOSIT_PERCENT,
   getMinimumAppointmentDateString,
   isValidDriverLicenseAppointmentDate,
-  isWeekendYmd,
-  toNearestWeekdayYmd,
+  isClosedAppointmentYmd,
+  toNearestBusinessDayYmd,
   type LicenseAddons,
   type LicenseServiceCategory,
   type LicenseVehicleType,
@@ -99,7 +99,7 @@ export function DriverLicenseBookingWizard({
   const baseThb =
     !category ? 0 : computeBasePriceThb(category, category === "idp" ? null : vehicle);
 
-  const addonsThb = computeAddonsTotalThb(addons);
+  const addonsThb = computeAddonsTotalThb(addons, vehicle);
   const totalThb = baseThb + addonsThb;
   const depositThb = computeDepositThb(totalThb);
   const remainingThb = totalThb - depositThb;
@@ -139,6 +139,10 @@ export function DriverLicenseBookingWizard({
     }
     if (v === "weekend") {
       setError(t("dateErrorWeekend"));
+      return false;
+    }
+    if (v === "holiday") {
+      setError(t("dateErrorHoliday"));
       return false;
     }
     if (v === "too_soon") {
@@ -427,8 +431,8 @@ export function DriverLicenseBookingWizard({
                 value={appointmentDate}
                 onChange={(e) => {
                   const raw = e.target.value;
-                  if (raw && isWeekendYmd(raw)) {
-                    setAppointmentDate(toNearestWeekdayYmd(raw) ?? "");
+                  if (raw && isClosedAppointmentYmd(raw)) {
+                    setAppointmentDate(toNearestBusinessDayYmd(raw) ?? "");
                     setError(t("dateErrorWeekend"));
                     return;
                   }

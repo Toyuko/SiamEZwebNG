@@ -2,6 +2,112 @@ import type { CaseStatus } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import { CASE_STATUS_LABELS } from "@/lib/domain/case-status";
 
+/** Work Center search waits this long after the last keystroke before querying. */
+export const WORK_CENTER_SEARCH_DEBOUNCE_MS = 200;
+
+export const WORK_CENTER_PAGE_SIZES = [25, 50, 100] as const;
+export type WorkCenterPageSize = (typeof WORK_CENTER_PAGE_SIZES)[number];
+
+const DESTRUCTIVE_CASE_STATUSES = ["cancelled", "refunded", "refund_pending"] as const;
+
+export function isDestructiveCaseStatus(status: string): boolean {
+  return (DESTRUCTIVE_CASE_STATUSES as readonly string[]).includes(status);
+}
+
+export function normalizePageSize(value: unknown): WorkCenterPageSize {
+  const n = typeof value === "number" ? value : Number(value);
+  if (n === 50 || n === 100) return n;
+  return 25;
+}
+
+export type WorkCenterQuery = {
+  tab: WorkCenterTab;
+  search: string;
+  staffId: string;
+  serviceId: string;
+  paymentStatus: "unpaid" | "partial" | "paid" | "all";
+  source: string;
+  dateFrom: string;
+  dateTo: string;
+  page: number;
+  pageSize: WorkCenterPageSize;
+};
+
+export function parseWorkCenterQuery(
+  params: Record<string, string | undefined | null>
+): WorkCenterQuery {
+  const payment = params.paymentStatus ?? undefined;
+  const paymentStatus =
+    payment === "unpaid" || payment === "partial" || payment === "paid" ? payment : "all";
+  const tab = params.tab ?? undefined;
+  return {
+    tab: isWorkCenterTab(tab) ? tab : "all",
+    search: (params.search ?? "").trim().slice(0, 80),
+    staffId: params.staffId && params.staffId !== "all" ? params.staffId : "all",
+    serviceId: params.serviceId && params.serviceId !== "all" ? params.serviceId : "all",
+    paymentStatus,
+    source: params.source && params.source !== "all" ? params.source : "all",
+    dateFrom: params.dateFrom ?? "",
+    dateTo: params.dateTo ?? "",
+    page: Math.max(1, Number(params.page) || 1),
+    pageSize: normalizePageSize(params.pageSize),
+  };
+}
+
+/** Stable query string shared by the page URL and the list API. Omits defaults. */
+export function serializeWorkCenterQuery(query: WorkCenterQuery): string {
+  const params = new URLSearchParams();
+  if (query.tab !== "all") params.set("tab", query.tab);
+  if (query.search) params.set("search", query.search);
+  if (query.staffId !== "all") params.set("staffId", query.staffId);
+  if (query.serviceId !== "all") params.set("serviceId", query.serviceId);
+  if (query.paymentStatus !== "all") params.set("paymentStatus", query.paymentStatus);
+  if (query.source !== "all") params.set("source", query.source);
+  if (query.dateFrom) params.set("dateFrom", query.dateFrom);
+  if (query.dateTo) params.set("dateTo", query.dateTo);
+  if (query.page > 1) params.set("page", String(query.page));
+  if (query.pageSize !== 25) params.set("pageSize", String(query.pageSize));
+  return params.toString();
+}
+
+/** Case fields the Work Center search box and global search both need. */
+export function workCenterSearchOr(term: string): Prisma.CaseWhereInput[] {
+  const q = term.trim().slice(0, 80);
+  if (!q) return [];
+  const or: Prisma.CaseWhereInput[] = [
+    { caseNumber: { contains: q, mode: "insensitive" } },
+    { guestName: { contains: q, mode: "insensitive" } },
+    { guestEmail: { contains: q, mode: "insensitive" } },
+    { guestPhone: { contains: q, mode: "insensitive" } },
+    { otherServiceName: { contains: q, mode: "insensitive" } },
+    { user: { name: { contains: q, mode: "insensitive" } } },
+    { user: { email: { contains: q, mode: "insensitive" } } },
+    { user: { phone: { contains: q, mode: "insensitive" } } },
+    { service: { name: { contains: q, mode: "insensitive" } } },
+    {
+      staffAssignments: {
+        some: {
+          user: {
+            OR: [
+              { name: { contains: q, mode: "insensitive" } },
+              { email: { contains: q, mode: "insensitive" } },
+            ],
+          },
+        },
+      },
+    },
+  ];
+  const digits = q.replace(/\D/g, "");
+  if (digits.length >= 3 && digits !== q) {
+    or.push({ guestPhone: { contains: digits } });
+    or.push({ user: { phone: { contains: digits } } });
+  }
+  if (/^[a-z0-9]{20,}$/i.test(q)) {
+    or.push({ id: q });
+  }
+  return or;
+}
+
 /** High-level Work Center tabs — views over the same Case dataset. */
 export type WorkCenterTab =
   | "all"

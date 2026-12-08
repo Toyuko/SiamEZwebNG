@@ -47,6 +47,10 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "ประสานงานในกรุงเทพฯ พร้อมบริการสองภาษา ลูกค้าทั่วไทยเริ่มจองออนไลน์และดำเนินการที่ DLT กับทีมเราได้",
     },
     relatedSlugs: ["vehicle-registration", "car-motorbike-finder-selling-service"],
+    relatedPaths: [
+      { href: "/driving-licence/apply", label: { en: "Start online licence application", th: "เริ่มสมัครใบขับขี่ออนไลน์" } },
+      { href: "/directory", label: { en: "Find DLT and government offices", th: "ค้นหา DLT และสำนักงานราชการ" } },
+    ],
     faqs: [
       {
         question: {
@@ -78,6 +82,26 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "SiamEZ ประสานงานใบขับขี่ในกรุงเทพฯ จองออนไลน์จากที่ไหนในไทยก็ได้ แล้วเราจะพาเตรียมเอกสาร ตรวจสุขภาพ และเข้า DLT",
         },
       },
+      {
+        question: {
+          en: "Can SiamEZ help with a residential certificate for a Thai driver's license?",
+          th: "SiamEZ ช่วยเรื่องหนังสือรับรองที่อยู่สำหรับใบขับขี่ไทยได้หรือไม่?",
+        },
+        answer: {
+          en: "Yes. A residential certificate is offered as an optional add-on when you need proof of address for your DLT application. Ask your coordinator when you book conversion, renewal, or a new licence.",
+          th: "ได้ หนังสือรับรองที่อยู่เป็นบริการเสริมเมื่อต้องการหลักฐานที่อยู่สำหรับยื่น DLT แจ้งผู้ประสานงานตอนจองแปลงใบ ต่ออายุ หรือใบใหม่",
+        },
+      },
+      {
+        question: {
+          en: "What is the difference between converting a foreign licence and getting a new Thai licence?",
+          th: "แปลงใบต่างประเทศกับทำใบขับขี่ไทยใหม่ต่างกันอย่างไร?",
+        },
+        answer: {
+          en: "Conversion is for applicants with a valid foreign licence that DLT can recognise. A new licence path is used when you do not convert, and usually includes more training or exam steps. Your coordinator confirms which path fits your documents before you pay.",
+          th: "การแปลงใบใช้เมื่อมีใบต่างประเทศที่ DLT รับรองได้ ส่วนใบใหม่ใช้เมื่อไม่แปลง และมักมีขั้นตอนเรียนหรือสอบเพิ่ม ผู้ประสานงานยืนยันเส้นทางที่เหมาะกับเอกสารของคุณก่อนชำระเงิน",
+        },
+      },
     ],
   },
   "vehicle-registration": {
@@ -99,6 +123,10 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "สำนักงาน DLT กรุงเทพสำหรับป้าย กทม. พร้อมช่วยเอกสารสำหรับลูกค้าในจังหวัดอื่น",
     },
     relatedSlugs: ["driver-license", "car-motorbike-finder-selling-service"],
+    relatedPaths: [
+      { href: "/vehicle", label: { en: "Buy or sell a vehicle intake", th: "แบบฟอร์มซื้อหรือขายรถ" } },
+      { href: "/sales", label: { en: "Browse vehicles for sale", th: "ดูรถขาย" } },
+    ],
     faqs: [
       {
         question: {
@@ -130,6 +158,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "ไม่ต้อง เรารับรถยนต์หรือมอเตอร์ไซค์ถึงบ้าน ไปดำเนินการที่ DLT แทนคุณ และนำรถกลับเมื่อจดทะเบียนเสร็จ",
         },
       },
+      {
+        question: {
+          en: "Can foreigners transfer motorcycle or car ownership in Thailand with SiamEZ?",
+          th: "ชาวต่างชาติโอนรถมอเตอร์ไซค์หรือรถยนต์ในไทยกับ SiamEZ ได้หรือไม่?",
+        },
+        answer: {
+          en: "Yes. Ownership transfers are a common request. Share the vehicle book and buyer/seller IDs so we can confirm eligibility, Bangkok plate timing, and any extra documents before pickup.",
+          th: "ได้ การโอนเป็นคำขอที่พบบ่อย ส่งเล่มรถและบัตร/พาสปอร์ตผู้ซื้อ-ผู้ขาย แล้วเราจะยืนยันสิทธิ์ ระยะเวลาป้าย กทม. และเอกสารเพิ่มก่อนไปรับรถ",
+        },
+      },
     ],
   },
   "visa-services": {
@@ -150,7 +188,10 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       en: "Available to customers across Thailand. Work is coordinated from our Bangkok office.",
       th: "ให้บริการลูกค้าทั่วไทย ประสานงานจากสำนักงานกรุงเทพฯ",
     },
-    relatedSlugs: ["police-clearance", "translation-services"],
+    relatedSlugs: ["police-clearance", "translation-services", "marriage-registration"],
+    relatedPaths: [
+      { href: "/contact", label: { en: "Ask about your visa situation", th: "สอบถามสถานะวีซ่าของคุณ" } },
+    ],
     faqs: [
       {
         question: {
@@ -170,6 +211,26 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
         answer: {
           en: "Typical cases take 3–10 business days depending on the visa type and government processing. We confirm a timeline after reviewing your documents.",
           th: "โดยทั่วไป 3–10 วันทำการ ขึ้นกับประเภทวีซ่าและระยะเวลาของหน่วยงาน เรายืนยันระยะเวลาหลังตรวจเอกสาร",
+        },
+      },
+      {
+        question: {
+          en: "Can SiamEZ help with visa extensions in Thailand?",
+          th: "SiamEZ ช่วยต่ออายุวีซ่าในไทยได้หรือไม่?",
+        },
+        answer: {
+          en: "Yes. Extension support depends on your current stamp and eligibility. Share your passport bio page and latest entry/visa stamp so we can outline the correct next step.",
+          th: "ได้ การต่ออายุขึ้นกับตราประทับปัจจุบันและคุณสมบัติ ส่งหน้าชีวประวัติพาสปอร์ตและตราเข้าเมือง/วีซ่าล่าสุด แล้วเราจะสรุปขั้นตอนที่ถูกต้อง",
+        },
+      },
+      {
+        question: {
+          en: "Do I need certified translations for my visa paperwork?",
+          th: "เอกสารวีซ่าต้องใช้คำแปลรับรองหรือไม่?",
+        },
+        answer: {
+          en: "Some visa paths require certified translations or supporting certificates. If needed, we connect you to our translation and police-clearance services so the documents match immigration requirements.",
+          th: "บางเส้นทางวีซ่าต้องใช้คำแปลรับรองหรือใบรับรองประกอบ หากจำเป็นเราเชื่อมไปบริการแปลและหนังสือรับรองความประพฤติให้เอกสารตรงตามข้อกำหนด",
         },
       },
     ],
@@ -192,7 +253,10 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       en: "Nationwide. Documents can be submitted online; certified copies can be arranged in Bangkok.",
       th: "ทั่วประเทศ ส่งเอกสารออนไลน์ได้ และจัดสำเนารับรองในกรุงเทพฯ ได้",
     },
-    relatedSlugs: ["marriage-registration", "police-clearance", "basic-translation"],
+    relatedSlugs: ["marriage-registration", "police-clearance", "basic-translation", "visa-services"],
+    relatedPaths: [
+      { href: "/contact", label: { en: "Send documents for a translation quote", th: "ส่งเอกสารเพื่อขอใบเสนอราคาแปล" } },
+    ],
     faqs: [
       {
         question: {
@@ -212,6 +276,26 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
         answer: {
           en: "Standard certified translation is typically 1–3 business days. Express options are available for urgent filings. Simple per-page work can also be booked as Basic Translation.",
           th: "แปลรับรองมาตรฐานโดยทั่วไป 1–3 วันทำการ มีบริการด่วน และงานต่อหน้าแบบเรียบง่ายจองเป็นแปลพื้นฐานได้",
+        },
+      },
+      {
+        question: {
+          en: "What is MFA legalisation for documents in Thailand?",
+          th: "การรับรองเอกสารที่ MFA ในไทยคืออะไร?",
+        },
+        answer: {
+          en: "MFA legalisation is authentication by the Thai Ministry of Foreign Affairs so a document can be used for official purposes. Couples registering marriage often need it for embassy affirmations; other filings may require it too. Tell us the receiving office and we confirm whether legalisation is needed.",
+          th: "การรับรอง MFA คือการยืนยันเอกสารที่กระทรวงการต่างประเทศเพื่อใช้ราชการ คู่สมรสมักต้องใช้สำหรับคำรับรองสถานทูต และบางงานอื่นก็ต้องการ บอกหน่วยงานปลายทางแล้วเราจะยืนยันว่าต้องรับรองหรือไม่",
+        },
+      },
+      {
+        question: {
+          en: "Can you translate embassy and immigration documents?",
+          th: "แปลเอกสารสถานทูตและตรวจคนเข้าเมืองได้หรือไม่?",
+        },
+        answer: {
+          en: "Yes. Common requests include marriage documents, police clearance supporting papers, and immigration-related forms. Upload clear scans or book a consultation so we can confirm the certification level your office needs.",
+          th: "ได้ คำขอที่พบบ่อย ได้แก่ เอกสารสมรส เอกสารประกอบหนังสือรับรองความประพฤติ และแบบฟอร์มตรวจคนเข้าเมือง อัปโหลดสแกนชัดหรือจองคำปรึกษาเพื่อยืนยันระดับการรับรองที่หน่วยงานต้องการ",
         },
       },
     ],
@@ -235,6 +319,9 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "ให้บริการทั่วไทย ประสานงานยื่นกับหน่วยงานที่เกี่ยวข้อง",
     },
     relatedSlugs: ["translation-services", "visa-services"],
+    relatedPaths: [
+      { href: "/directory", label: { en: "Find related government offices", th: "ค้นหาสำนักงานราชการที่เกี่ยวข้อง" } },
+    ],
     faqs: [
       {
         question: {
@@ -252,8 +339,28 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "หนังสือรับรองความประพฤติใช้เวลานานแค่ไหน?",
         },
         answer: {
-          en: "Typical processing is 3–7 business days after a complete application. We confirm the timeline when we review your passport and visa page.",
-          th: "โดยทั่วไป 3–7 วันทำการหลังยื่นครบ เรายืนยันระยะเวลาเมื่อตรวจพาสปอร์ตและหน้าวีซ่า",
+          en: "Timelines vary by office and completeness of documents. After we review your passport and visa page, we confirm a realistic schedule before you proceed.",
+          th: "ระยะเวลาขึ้นกับหน่วยงานและความครบของเอกสาร หลังตรวจพาสปอร์ตและหน้าวีซ่า เราจะยืนยันตารางเวลาที่เป็นจริงก่อนดำเนินการ",
+        },
+      },
+      {
+        question: {
+          en: "Do foreigners need fingerprints for a Thai police clearance?",
+          th: "ชาวต่างชาติต้องพิมพ์ลายนิ้วมือสำหรับหนังสือรับรองความประพฤติหรือไม่?",
+        },
+        answer: {
+          en: "Fingerprints are commonly part of the process. Your coordinator explains where and when they are taken for your case.",
+          th: "ลายนิ้วมือมักเป็นส่วนหนึ่งของกระบวนการ ผู้ประสานงานจะอธิบายว่าพิมพ์ที่ไหนและเมื่อไหร่สำหรับเคสของคุณ",
+        },
+      },
+      {
+        question: {
+          en: "What documents do I need before booking police clearance help?",
+          th: "ก่อนจองช่วยหนังสือรับรองความประพฤติต้องมีเอกสารอะไร?",
+        },
+        answer: {
+          en: "Prepare a valid passport, current visa evidence, and proof of address when available. If translations are required, we can coordinate them through our certified translation service.",
+          th: "เตรียมพาสปอร์ตที่ใช้ได้ หลักฐานวีซ่าปัจจุบัน และหลักฐานที่อยู่ถ้ามี หากต้องแปลเอกสาร เราประสานผ่านบริการแปลรับรองได้",
         },
       },
     ],
@@ -277,6 +384,10 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "ให้บริการทั่วไทย ประสานงานสถานทูต MFA และอำเภอจากกรุงเทพฯ พร้อมช่วยเอกสารทั่วประเทศ",
     },
     relatedSlugs: ["translation-services", "visa-services"],
+    relatedPaths: [
+      { href: "/directory", label: { en: "Find Amphur and MFA-related offices", th: "ค้นหาอำเภอและสำนักงานที่เกี่ยวข้องกับ MFA" } },
+      { href: "/gallery", label: { en: "See marriage registration gallery", th: "ดูแกลเลอรีจดทะเบียนสมรส" } },
+    ],
     faqs: [
       {
         question: {
@@ -306,6 +417,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
         answer: {
           en: "Yes. Thai law requires both parties to appear in person. Two witnesses (typically Thai nationals with valid ID) must also attend. SiamEZ can help arrange witnesses and accompany you.",
           th: "ต้องไปทั้งสองฝ่ายตามกฎหมายไทย และต้องมีพยานสองคน (มักเป็นคนไทยที่มีบัตร) SiamEZ ช่วยจัดพยานและไปด้วยได้",
+        },
+      },
+      {
+        question: {
+          en: "Can SiamEZ help if one partner is Thai and one is a foreigner?",
+          th: "SiamEZ ช่วยได้ไหมถ้าฝ่ายหนึ่งเป็นคนไทยและอีกฝ่ายเป็นชาวต่างชาติ?",
+        },
+        answer: {
+          en: "Yes. Mixed-nationality marriages are a common case. We help with embassy affirmation, translations, MFA legalisation, and Amphur registration support so both partners know each step.",
+          th: "ได้ การสมรสคนไทยกับชาวต่างชาติเป็นเคสที่พบบ่อย เราช่วยคำรับรองสถานทูต คำแปล รับรอง MFA และการจดที่อำเภอให้ทั้งสองฝ่ายรู้ทุกขั้นตอน",
         },
       },
     ],
@@ -382,6 +503,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "รับ ประสานงานซ่อม ปรับปรุง และก่อสร้างสำหรับที่อยู่อาศัยและเชิงพาณิชย์ ส่งรูปและตารางเวลาที่ต้องการตอนจองเพื่อรับใบเสนอราคา",
         },
       },
+      {
+        question: {
+          en: "How does quoting work for repairs and renovations?",
+          th: "การเสนอราคาสำหรับซ่อมและปรับปรุงทำอย่างไร?",
+        },
+        answer: {
+          en: "Share photos, approximate measurements, and access notes. We confirm scope with a trusted trade, then send a quote before work starts. Materials and government permits (if required) are listed separately.",
+          th: "ส่งรูป ขนาดโดยประมาณ และเงื่อนไขการเข้าถึง เราตรวจขอบเขตกับช่างที่ไว้ใจได้แล้วส่งใบเสนอราคาก่อนเริ่มงาน วัสดุและใบอนุญาต (ถ้ามี) แยกต่างหาก",
+        },
+      },
     ],
   },
   "real-estate-services": {
@@ -415,6 +546,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
         answer: {
           en: "SiamEZ helps foreigners buy, sell, rent, or invest. Ownership rules depend on the property type (for example condo vs land). We review your goal, budget, and area, then outline a safe next step.",
           th: "SiamEZ ช่วยชาวต่างชาติซื้อ ขาย เช่า หรือลงทุน กฎการถือครองขึ้นกับประเภททรัพย์ (เช่น คอนโดกับที่ดิน) เราดูเป้าหมาย งบ และพื้นที่ แล้วสรุปขั้นตอนที่ปลอดภัย",
+        },
+      },
+      {
+        question: {
+          en: "Can I browse Thailand property listings before booking?",
+          th: "ดูประกาศอสังหาในไทยก่อนจองได้หรือไม่?",
+        },
+        answer: {
+          en: "Yes. Browse live listings on our real estate page, then book a consultation when you want viewings, paperwork help, or investment advice.",
+          th: "ได้ ดูประกาศบนหน้ารายการอสังหา แล้วจองคำปรึกษาเมื่อต้องการดูห้อง ช่วยเอกสาร หรือคำแนะนำการลงทุน",
         },
       },
     ],
@@ -502,6 +643,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "ได้ แจ้งเที่ยวบิน จุดรับ-ส่ง วันที่ และจำนวนผู้โดยสาร การจองวันเดียวมีบ่อยสำหรับเส้นทางกรุงเทพฯ",
         },
       },
+      {
+        question: {
+          en: "Do you offer inter-city transportation in Thailand?",
+          th: "มีบริการเดินทางระหว่างจังหวัดในไทยหรือไม่?",
+        },
+        answer: {
+          en: "Yes. Inter-city trips can be arranged when you share pickup, drop-off, date, and passenger count. We confirm vehicle type and timing before you travel.",
+          th: "มี จัดเดินทางต่างจังหวัดได้เมื่อแจ้งจุดรับ-ส่ง วันที่ และจำนวนผู้โดยสาร เรายืนยันประเภทรถและเวลาเดินทางก่อนออกเดินทาง",
+        },
+      },
     ],
   },
   "private-driver-service": {
@@ -534,6 +685,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
           th: "รายชั่วโมง รายวัน และรายเดือน หลังปรึกษาสั้นๆ เราจัดคนขับที่คุ้นเส้นทางและประเภทรถที่คุณต้องการ",
         },
       },
+      {
+        question: {
+          en: "Is the private driver service available outside Bangkok?",
+          th: "บริการคนขับส่วนตัวใช้ต่างจังหวัดได้หรือไม่?",
+        },
+        answer: {
+          en: "The service is primarily Bangkok-based. Out-of-town days can be arranged when you share the schedule, destinations, and overnight needs in advance.",
+          th: "บริการหลักอยู่ในกรุงเทพฯ วันต่างจังหวัดจัดได้เมื่อแจ้งตาราง จุดหมาย และความต้องการค้างคืนล่วงหน้า",
+        },
+      },
     ],
   },
   "event-planning-venue-services": {
@@ -564,6 +725,16 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
         answer: {
           en: "In Bangkok, in partnership with The Red Door Bkk. Share your event date, guest count, and style when you book.",
           th: "ในกรุงเทพฯ ร่วมกับ The Red Door Bkk แจ้งวันงาน จำนวนแขก และสไตล์ตอนจอง",
+        },
+      },
+      {
+        question: {
+          en: "What kinds of events can SiamEZ help plan?",
+          th: "SiamEZ ช่วยจัดงานประเภทใดได้บ้าง?",
+        },
+        answer: {
+          en: "Corporate gatherings, private celebrations, and VIP venue bookings. Tell us the date, guest count, and atmosphere you want when you enquire.",
+          th: "งานองค์กร งานฉลองส่วนตัว และการจองสถานที่ VIP แจ้งวันงาน จำนวนแขก และบรรยากาศที่ต้องการเมื่อสอบถาม",
         },
       },
     ],
