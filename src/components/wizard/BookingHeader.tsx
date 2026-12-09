@@ -28,7 +28,7 @@ export function BookingHeader({ serviceSlug, serviceName, dirty }: BookingHeader
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image
-            src="/images/brand/logo-circle.png"
+            src="/images/brand/logo-circle-128.webp"
             alt=""
             width={36}
             height={36}

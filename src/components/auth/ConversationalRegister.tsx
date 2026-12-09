@@ -135,6 +135,11 @@ export function ConversationalRegister({
     let callbackUrl = resolvePostAuthRedirect(locale, redirectTo, role);
     if (role === "customer" && !redirectTo) {
       callbackUrl = withWelcomeQuery(callbackUrl);
+      const pending = "pendingGuestBookings" in result ? result.pendingGuestBookings : 0;
+      if (pending > 0) {
+        // SEC-04: tell the user to confirm by email before earlier bookings appear.
+        callbackUrl += `${callbackUrl.includes("?") ? "&" : "?"}bookingsPending=${pending}`;
+      }
     }
 
     const signInResult = await signIn("credentials", {

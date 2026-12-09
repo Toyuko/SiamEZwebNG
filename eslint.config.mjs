@@ -10,5 +10,19 @@ const compat = new FlatCompat({
 });
 
 export default [
+  // Build output, generated code and vendored files must never be linted:
+  // without this, `npm run lint` reported ~43k errors from .next/ alone.
+  {
+    ignores: [
+      ".next/**",
+      "node_modules/**",
+      "out/**",
+      "build/**",
+      "coverage/**",
+      ".vercel/**",
+      "next-env.d.ts",
+      "public/**",
+    ],
+  },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
 ];

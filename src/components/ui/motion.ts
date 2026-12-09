@@ -1,4 +1,17 @@
-import type { Transition, Variants } from "framer-motion";
+import { MotionGlobalConfig, type Transition, type Variants } from "framer-motion";
+
+/**
+ * Honour the OS "reduce motion" setting for every Framer Motion animation in
+ * components that use these presets (WCAG 2.3.3; audit 2026-12 A11Y-02).
+ * Only consumers that already import framer-motion import this module.
+ */
+if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  MotionGlobalConfig.skipAnimations = query.matches;
+  query.addEventListener?.("change", (event) => {
+    MotionGlobalConfig.skipAnimations = event.matches;
+  });
+}
 
 /**
  * Shared Framer Motion presets for SiamEZ 2.0.

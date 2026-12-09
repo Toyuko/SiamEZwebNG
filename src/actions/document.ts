@@ -4,6 +4,7 @@ import { getSession, requireAuth } from "@/lib/auth";
 import { isAdminAuthBypassEnabled } from "@/lib/auth/admin-bypass";
 import { prisma } from "@/lib/db";
 import { assertCanAttachDocumentToCase } from "@/lib/documents/authz";
+import { CONTENT_MISMATCH_ERROR, fileContentMatches } from "@/lib/security/magic-bytes";
 import {
   createDocumentMetadata as createDocumentMetadataDomain,
   uploadAndCreateDocument,
@@ -204,6 +205,10 @@ export async function uploadWizardDocumentAction(
     }
     if (!mime && !extOk) {
       return { success: false, error: "Only PDF, JPG, and PNG files are allowed." };
+    }
+    // SEC-06: passports / licences arrive here; verify the bytes, not the filename.
+    if (!(await fileContentMatches(file, "document"))) {
+      return { success: false, error: CONTENT_MISMATCH_ERROR };
     }
 
     const usedMockStorage = !process.env.BLOB_READ_WRITE_TOKEN;

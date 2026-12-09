@@ -52,7 +52,7 @@ export function PublicFooter() {
           <div className="space-y-4">
             <Link href="/" className="inline-block">
               <Image
-                src="/images/logo.png"
+                src="/images/logo-240.webp"
                 alt={site.name}
                 width={100}
                 height={36}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AdminChrome } from "@/components/layout/AdminChrome";
+import { SkipLink } from "@/components/ui/skip-link";
 import { getSession } from "@/lib/auth";
 import { isAdminAuthBypassEnabled } from "@/lib/auth/admin-bypass";
 import { redirect } from "next/navigation";
@@ -49,8 +50,11 @@ export default async function AdminLayout({
   }
 
   return (
+    <>
+    <SkipLink />
     <AdminChrome adminName={adminName} adminInitial={adminInitial}>
       {children}
     </AdminChrome>
+    </>
   );
 }

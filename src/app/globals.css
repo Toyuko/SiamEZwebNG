@@ -76,9 +76,11 @@
   --success: #16a34a;
 }
 
-/* Light (default) */
+/* Light (default). `.light-only` re-applies these tokens on surfaces that have no
+   dark design (admin), overriding the dark values inherited from <html>. */
 :root,
-[data-theme="light"] {
+[data-theme="light"],
+.light-only {
   --background: #ffffff;
   --foreground: #101c55;
   --muted: #52648a;
@@ -92,6 +94,13 @@
   --input: #ffffff;
   --input-border: #c5d8f5;
   --overlay: rgb(6 26 92 / 0.5);
+}
+
+.light-only {
+  /* Keep native controls (selects, scrollbars) light too. */
+  color-scheme: light;
+  /* body's `color` is resolved there (dark) and inherited as a value, so re-resolve it. */
+  color: var(--foreground);
 }
 
 /* Dark – neutral dark */

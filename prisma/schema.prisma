@@ -609,6 +609,7 @@ model Case {
   @@index([status, createdAt])
   @@index([status, updatedAt])
   @@index([showOnCalendar, scheduledAt])
+  @@index([guestEmail, isGuest])
 }
 
 /// Draft of a job-intake form. The unguessable token in the URL is the only access control.

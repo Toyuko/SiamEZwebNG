@@ -4,6 +4,7 @@ import { PublicFooter } from "@/components/layout/PublicFooter";
 import { isChatwootConfigured } from "@/lib/chatwoot";
 import { getConciergeSettings } from "@/lib/concierge-settings";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { SkipLink } from "@/components/ui/skip-link";
 
 export default async function PublicLayout({
   children,
@@ -20,8 +21,11 @@ export default async function PublicLayout({
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SkipLink />
       <PublicHeaderWithAuth />
-      <main className="flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        {children}
+      </main>
       <PublicFooter />
       {showConcierge ? <LazyAiConciergeShell placement={conciergePlacement} /> : null}
     </div>

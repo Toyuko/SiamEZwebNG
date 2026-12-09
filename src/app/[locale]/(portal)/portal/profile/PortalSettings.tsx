@@ -739,6 +739,7 @@ export function PortalSettings({ user: initial, hasPassword }: PortalSettingsPro
             <section>
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("exportTitle")}</h2>
               <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("exportHint")}</p>
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API file download, not a page */}
               <a
                 href="/api/portal/export-data"
                 className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-siam-blue hover:underline"

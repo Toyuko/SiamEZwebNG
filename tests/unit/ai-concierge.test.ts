@@ -43,7 +43,8 @@ describe("ai concierge rule replies", () => {
   it("greets and attaches popular recommendations", () => {
     const reply = buildRuleBasedReply("hello", "en");
     expect(reply.mode).toBe("rule");
-    expect(reply.content.toLowerCase()).toContain("concierge");
+    // Assistant was renamed "Ask SiamEZ" in the soft-launch IA (ec3989b).
+    expect(reply.content.toLowerCase()).toContain("ask siamez");
     expect(reply.recommendations.length).toBeGreaterThan(0);
   });
 

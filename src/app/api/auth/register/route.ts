@@ -2,12 +2,13 @@ import { NextRequest } from "next/server";
 import * as bcrypt from "bcryptjs";
 import { z } from "zod";
 import { getUserByEmail } from "@/data-access/user";
-import { linkGuestCasesToUser } from "@/data-access/case";
 import { ensureFreelancerProfile } from "@/data-access/freelancer";
 import { createApiJwtForUser } from "@/lib/auth/api-jwt";
 import { ok, fail } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { sendWelcomeEmail } from "@/lib/email/messages";
+import { requestGuestCaseClaim } from "@/lib/auth/guest-case-claim";
+import { checkRateLimit, clientKeyFromRequest, rateLimitResponse } from "@/lib/security/rate-limit";
 import {
   displayNameFromEmail,
   resolvePublicRegistrationRole,
@@ -21,6 +22,10 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // Each signup sends emails; cap per-IP volume (spam accounts / email bombing).
+  const rl = checkRateLimit(clientKeyFromRequest(request, "auth-register"), 10, 60 * 60 * 1000);
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   try {
     const body = await request.json();
     const parsed = registerSchema.safeParse({
@@ -58,7 +63,12 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    await linkGuestCasesToUser(email, newUser.id);
+    // SEC-04: never attach guest bookings before the email owner confirms.
+    const pendingGuestBookings = await requestGuestCaseClaim({
+      userId: newUser.id,
+      email: newUser.email,
+      name: newUser.name,
+    });
 
     if (newUser.role === "freelancer") {
       await ensureFreelancerProfile(newUser.id);
@@ -84,8 +94,10 @@ export async function POST(request: NextRequest) {
         name: newUser.name,
         role: newUser.role,
       },
+      pendingGuestBookings,
     });
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "Registration failed", 500);
+    console.error("[auth/register] failed", e instanceof Error ? e.message : e);
+    return fail("Registration failed. Please try again.", 500);
   }
 }

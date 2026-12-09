@@ -8,6 +8,7 @@ import { ServiceBadges } from "@/components/services/ServiceBadges";
 import { site } from "@/config/site";
 import type { ServiceBadgeKey } from "@/config/service-catalog";
 import { PublicImage } from "@/components/ui/public-image";
+import { cardImageSrc } from "@/lib/images/optimized";
 
 interface ServiceCardProps {
   slug: string;
@@ -72,7 +73,7 @@ export function ServiceCard({
       {thumbnailImage ? (
         <div className="relative h-40 w-full">
           <PublicImage
-            src={thumbnailImage}
+            src={cardImageSrc(thumbnailImage)}
             alt={name}
             fill
             className="object-cover"

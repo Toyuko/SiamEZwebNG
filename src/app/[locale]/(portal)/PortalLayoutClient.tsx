@@ -88,7 +88,7 @@ export function PortalLayoutClient({
           userAvatar={user.image ?? undefined}
         />
 
-        <main className="flex-1 overflow-y-auto bg-[#F4F8FF] p-4 md:p-6 lg:p-8 dark:bg-gray-950">
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto bg-[#F4F8FF] p-4 focus:outline-none md:p-6 lg:p-8 dark:bg-gray-950">
           {children}
         </main>
       </div>

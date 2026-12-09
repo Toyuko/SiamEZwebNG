@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   checkRateLimit,
   resetRateLimitBucketsForTests,
@@ -32,5 +32,18 @@ describe("magic bytes", () => {
     ).toBe("pdf");
     expect(isAllowedUploadKind("jpeg", "media")).toBe(true);
     expect(isAllowedUploadKind("unknown", "media")).toBe(false);
+  });
+});
+
+describe("rate limiter memory (audit 2026-12)", () => {
+  it("evicts expired buckets instead of growing forever", async () => {
+    const { checkRateLimit: check, __rateLimitBucketCount } = await import("@/lib/security/rate-limit");
+    const start = Date.now();
+    const spy = vi.spyOn(Date, "now").mockReturnValue(start);
+    for (let i = 0; i < 400; i++) check(`evict-test:${i}`, 5, 1000);
+    const before = __rateLimitBucketCount();
+    spy.mockReturnValue(start + 5000); // every bucket above has expired
+    for (let i = 0; i < 600; i++) check("evict-test:same", 1000, 60_000);
+    expect(__rateLimitBucketCount()).toBeLessThan(before);
   });
 });

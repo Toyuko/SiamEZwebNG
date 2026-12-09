@@ -17,6 +17,32 @@ type Bucket = {
 
 const buckets = new Map<string, Bucket>();
 
+/** Evict expired buckets so a warm instance does not grow memory per unique IP. */
+const SWEEP_EVERY = 500;
+const MAX_BUCKETS = 50_000;
+let callsSinceSweep = 0;
+
+function sweepExpired(now: number) {
+  callsSinceSweep = 0;
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+  // Hard cap as a last resort (e.g. spoofed X-Forwarded-For floods): drop oldest entries.
+  if (buckets.size > MAX_BUCKETS) {
+    const excess = buckets.size - MAX_BUCKETS;
+    let i = 0;
+    for (const key of buckets.keys()) {
+      if (i++ >= excess) break;
+      buckets.delete(key);
+    }
+  }
+}
+
+/** Test hook: number of live buckets. */
+export function __rateLimitBucketCount(): number {
+  return buckets.size;
+}
+
 /** Best-effort client key from request headers / IP. */
 export function clientKeyFromRequest(request: Request, prefix: string): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -39,6 +65,7 @@ export function checkRateLimit(
   windowMs: number
 ): RateLimitResult {
   const now = Date.now();
+  if (++callsSinceSweep >= SWEEP_EVERY) sweepExpired(now);
   const existing = buckets.get(key);
 
   if (!existing || existing.resetAt <= now) {

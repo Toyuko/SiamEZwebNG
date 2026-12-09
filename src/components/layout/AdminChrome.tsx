@@ -62,7 +62,8 @@ export function AdminChrome({
   }, [pathname]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-siam-admin-bg md:flex-row">
+    // `light-only`: the admin has no dark design, so opt out of `dark:` styles (see tailwind.config.ts).
+    <div className="light-only flex min-h-screen flex-col bg-siam-admin-bg md:flex-row">
       {menuOpen && (
         <button
           type="button"
@@ -152,7 +153,7 @@ export function AdminChrome({
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 print:p-0">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 pb-24 focus:outline-none md:p-6 md:pb-24 print:p-0">
           {children}
         </main>
 

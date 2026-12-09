@@ -53,6 +53,7 @@ export default async function LicenceUploadReportPage({
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
             Copy the message in the command centre, paste it into the chat you already use, then check the file when the customer uploads it.
           </p>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API file download, not a page */}
           <a className="mt-2 inline-block text-sm font-semibold text-siam-blue" href="/api/licence-verification/sales-walkthrough?download=1">
             Download this video
           </a>

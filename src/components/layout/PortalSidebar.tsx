@@ -188,7 +188,7 @@ export function PortalSidebar({
     <aside className="flex h-screen w-64 shrink-0 flex-col bg-siam-navy text-white">
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
         <Image
-          src="/images/logo.png"
+          src="/images/logo-240.webp"
           alt="SiamEZ"
           width={36}
           height={36}

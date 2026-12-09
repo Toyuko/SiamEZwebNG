@@ -144,7 +144,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
           onClick={closeMenu}
         >
           <Image
-            src="/images/logo.png"
+            src="/images/logo-240.webp"
             alt={site.name}
             width={120}
             height={44}

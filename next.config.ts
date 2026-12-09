@@ -56,6 +56,20 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
+      // Secret-token pages (licence uploads, licence tracking, saved job links):
+      // never index or cache them (audit 2026-12, finding SEO-01 / PRIV-02).
+      ...[
+        "/:locale/licence-upload/:token",
+        "/:locale/driving-licence/track/:token",
+        "/:locale/jobs/saved/:token",
+        "/:locale/checkout/:path*",
+      ].map((source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      })),
       {
         source: "/api/public-calendar",
         headers: [

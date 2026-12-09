@@ -338,6 +338,34 @@ export function sendPasswordResetEmail(input: {
   });
 }
 
+/** SEC-04: proves email ownership before guest bookings are attached to a new account. */
+export function sendGuestBookingClaimEmail(input: {
+  to: string;
+  name: string | null;
+  claimUrl: string;
+  count: number;
+}): void {
+  const plural = input.count === 1 ? "booking" : "bookings";
+  sendEmailBackground({
+    to: input.to,
+    subject: `Add your ${input.count} earlier SiamEZ ${plural} to your account`,
+    html: emailLayout({
+      title: "Confirm your email",
+      preheader: "Link expires in 72 hours",
+      bodyHtml: [
+        heading("Add your earlier bookings"),
+        paragraph(`Hi ${escapeHtml(input.name?.trim() || "there")},`),
+        paragraph(
+          `We found ${input.count} ${plural} made with this email address before you created your account. Confirm it's you to see ${input.count === 1 ? "it" : "them"} in your SiamEZ portal.`
+        ),
+        ctaButton(input.claimUrl, "Add bookings to my account"),
+        paragraph("This link expires in 72 hours. If you did not create a SiamEZ account, you can ignore this email — nothing will change."),
+      ].join(""),
+    }),
+    tags: [{ name: "type", value: "guest-booking-claim" }],
+  });
+}
+
 export function sendJobCompletedEmail(input: {
   clientEmail: string;
   clientName: string | null;

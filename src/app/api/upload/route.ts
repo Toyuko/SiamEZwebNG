@@ -8,6 +8,8 @@ import { assertFreelancerCanUpdateJobTracking } from "@/lib/jobs/tracking-access
 import {
   isAllowedUploadKind,
   sniffFileHead,
+  fileContentMatches,
+  CONTENT_MISMATCH_ERROR,
 } from "@/lib/security/magic-bytes";
 import {
   checkRateLimit,
@@ -90,6 +92,9 @@ async function handleTrackingUpload(request: NextRequest, file: File, jobId: str
   if (validationError) {
     return NextResponse.json({ error: validationError }, { status: 400 });
   }
+  if (!(await fileContentMatches(file, "document"))) {
+    return NextResponse.json({ error: CONTENT_MISMATCH_ERROR }, { status: 400 });
+  }
 
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return NextResponse.json(
@@ -125,6 +130,9 @@ async function handleChatUpload(request: NextRequest, file: File, jobId: string)
   const validationError = validateChatAttachment(file);
   if (validationError) {
     return NextResponse.json({ error: validationError }, { status: 400 });
+  }
+  if (!(await fileContentMatches(file, "document"))) {
+    return NextResponse.json({ error: CONTENT_MISMATCH_ERROR }, { status: 400 });
   }
 
   if (!process.env.BLOB_READ_WRITE_TOKEN) {

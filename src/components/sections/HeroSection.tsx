@@ -151,7 +151,7 @@ export function HeroSection({
               <div className="absolute inset-0 -z-10 rounded-3xl bg-white/10 backdrop-blur-sm shadow-2xl" />
               <div className="absolute inset-0 -z-10 rounded-3xl bg-gradient-to-br from-white/20 to-white/5" />
               <Image
-                src="/images/logo.png"
+                src="/images/logo-640.webp"
                 alt={site.name}
                 width={320}
                 height={280}
