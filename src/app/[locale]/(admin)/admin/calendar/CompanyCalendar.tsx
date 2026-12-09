@@ -1,8 +1,8 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type DragEvent as ReactDragEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { ChevronLeft, ChevronRight, Copy, Filter, Menu, PanelLeftClose, PanelLeftOpen, Plus, Printer, RefreshCw, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Filter, Info, Menu, PanelLeftClose, PanelLeftOpen, Plus, Printer, RefreshCw, Search, X } from "lucide-react";
 import { useRouter as useAppRouter } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { formatThb } from "@/lib/jobs/intake";
@@ -26,7 +26,6 @@ import {
   calendarStatusMarker,
   calendarSummary,
   datesInRange,
-  eventCoversDate,
   eventMatchesFilters,
   indexJobsByDate,
   jobMatchesFilters,
@@ -46,7 +45,6 @@ import {
   shiftAnchor,
   shiftCalendarSpan,
   staffWorkloadCounts,
-  summarizeDayJobs,
   threeDayDates,
   weekDates,
   type CalendarFilters,
@@ -67,13 +65,49 @@ import {
   setCalendarJobStatusAction,
   syncCalendarAction,
 } from "@/actions/company-calendar";
+import {
+  JOB_DURATION_MINUTES,
+  OVERFLOW_STUB_PX,
+  bangkokDateKey,
+  bangkokMinutes,
+  eventsOnDate,
+  minutesOnDate,
+  placeColumn,
+  type DraftBlock,
+} from "./gridLayout";
+import {
+  CARD_TEXT,
+  CARD_SUBTEXT,
+  UNASSIGNED_ACCENT,
+  buildServiceColors,
+  buildStaffColors,
+  compactTimeRange,
+  eventSwatch,
+  jobSwatch,
+  legendEntries,
+  type ServiceColorMap,
+  type Swatch,
+} from "./serviceColors";
+import { CalendarLegend } from "./CalendarLegend";
+import { FilterChip, NewMenu, PopoverButton } from "./FilterChips";
+import { eventMatchesQuick, jobMatchesQuick, rangeStats, visibleDates, type QuickFilter } from "./rangeStats";
+import { busyItems, conflictsFor, eventBusy, eventKey, findConflicts, jobKey } from "./conflicts";
+import { isWeekend, readPrefs, writePrefs } from "./prefs";
+import { QuickView, type PeekTarget } from "./QuickView";
+import { UndoToast, type ToastState } from "./UndoToast";
 
 type EventEditor =
-  | { mode: "create"; date: string; time: string; staffId?: string; province?: string }
+  | { mode: "create"; date: string; time: string; endTime?: string; staffId?: string; province?: string }
   | { mode: "edit"; id: string };
 
 const SIDEBAR_COOKIE = "siamez-cal-sidebar";
-const MAX_VISIBLE_LANES = 3;
+/** Same choices the old Status select offered. */
+const STATUS_CHIP_OPTIONS = [
+  { value: "confirmed", label: "Confirmed" },
+  { value: "scheduled", label: "Scheduled" },
+  { value: "completed", label: "Completed" },
+  { value: "tbd", label: "TBD" },
+];
 
 function readSidebarOpen(): boolean {
   if (typeof document === "undefined") return true;
@@ -100,6 +134,8 @@ const DESKTOP_VIEWS: CalendarViewName[] = ["day", "week", "month", "agenda"];
 const MOBILE_VIEWS: CalendarViewName[] = ["day", "threeday", "week", "month", "agenda"];
 const HOURS = Array.from({ length: CALENDAR_END_HOUR - CALENDAR_START_HOUR + 1 }, (_, index) => CALENDAR_START_HOUR + index);
 const HOUR_PX = 64;
+/** Drag, drop, resize and range-select snap to quarter hours. */
+const SNAP_MINUTES = 15;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 type CalendarNav = Partial<CalendarFilters & { view: CalendarViewName; date: string; from: string; to: string }> & {
@@ -174,18 +210,6 @@ function clockLabel(iso: string, allDay: boolean) {
     .replace(/\u202f/g, " ");
 }
 
-function bangkokMinutes(iso: string) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Bangkok",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(iso));
-  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "0");
-  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0");
-  return hour * 60 + minute;
-}
-
 function bangkokHour(iso: string) {
   return Math.floor(bangkokMinutes(iso) / 60);
 }
@@ -239,6 +263,23 @@ function hourLabel(hour: number) {
   const suffix = hour < 12 ? "AM" : "PM";
   const value = hour % 12 || 12;
   return `${value} ${suffix}`;
+}
+
+/** "HH:MM" for a time input, from minutes after midnight. */
+function minutesToClock(minutes: number) {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** "Dec 9, 10:15 AM" (Bangkok) or "Dec 9, time TBD", for toasts. */
+function whenLabel(date: string, time: string | null) {
+  return time ? `${shortMonthDay(date)}, ${clockLabel(`${date}T${time}:00+07:00`, false)}` : `${shortMonthDay(date)}, time TBD`;
+}
+
+/** "8:23 AM" from Bangkok minutes after midnight. */
+function compactClock(minutes: number) {
+  const hour = Math.floor(minutes / 60) % 24;
+  const minute = minutes % 60;
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
 
 function timeValue(hour: number) {
@@ -340,9 +381,26 @@ function waHref(phone: string) {
   return `https://wa.me/${digits}`;
 }
 
+/** "11:00" (24-hour, Bangkok) for screen-reader labels. */
+function clock24(minutes: number) {
+  return `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Card label, most useful first: "Ammon, Car registration, 11:00–14:00, Bay",
+ * then staff, status and the day (cards in a column do not announce their day).
+ */
 function eventLabel(job: CalendarJobRecord) {
-  const when = job.start ? clockLabel(job.start, job.allDay) : "Unscheduled";
-  return `${when}, ${job.customerName}, ${job.serviceName}, ${job.province ?? "Province needed"}, ${job.staffName}${job.status === "cancelled" ? ", Cancelled" : ""}`;
+  let when = "Unscheduled";
+  if (job.start && job.allDay) when = "time to be decided";
+  else if (job.start) {
+    const start = bangkokMinutes(job.start);
+    when = `${clock24(start)}–${clock24(start + JOB_DURATION_MINUTES)}`;
+  }
+  const place = job.location || job.province || "Province needed";
+  const staff = job.staffName && job.staffName !== "TBD" ? job.staffName : "Unassigned";
+  const day = job.start ? `, ${dayHeading(bangkokDateInputValue(new Date(job.start)))}` : "";
+  return `${job.customerName}, ${job.serviceName}, ${when}, ${place}, ${staff}, ${CASE_STATUS_LABELS[job.status].en}${day}`;
 }
 
 const EVENT_ACCENTS: Record<string, string> = {
@@ -360,8 +418,11 @@ const EVENT_ACCENTS: Record<string, string> = {
 };
 
 function eventAria(event: ManualCalendarEvent) {
-  const place = [event.serviceName, event.province, event.location].filter(Boolean).join(", ");
-  return place ? `Event, ${event.title}, ${place}` : `Event, ${event.title}`;
+  const service = event.serviceName ?? event.otherServiceName ?? "Appointment";
+  const when = event.allDay ? "all day" : `${clock24(bangkokMinutes(event.start))}–${clock24(bangkokMinutes(event.end))}`;
+  const place = event.location || event.province;
+  const parts = [event.title, service, when, place, event.staffName ?? "Unassigned", dayHeading(bangkokDateInputValue(new Date(event.start)))];
+  return parts.filter(Boolean).join(", ");
 }
 
 function eventChipStyle(event: { color: string | null; type: string; province?: string | null }) {
@@ -375,88 +436,58 @@ function eventChipStyle(event: { color: string | null; type: string; province?: 
   };
 }
 
-function eventsOnDate(events: ManualCalendarEvent[], date: string) {
-  return events.filter((event) => eventCoversDate(event, date));
+/**
+ * One visible keyboard focus style for every control in the calendar (and its
+ * dialogs), scoped here rather than in global CSS. Grid slots and cards draw
+ * it inside their own edge (data-inset-focus) so neighbours do not hide it.
+ */
+const FOCUS_RINGS = [
+  "[&_:is(button,a,select,input,textarea,summary,[tabindex]):focus-visible]:outline",
+  "[&_:is(button,a,select,input,textarea,summary,[tabindex]):focus-visible]:outline-[3px]",
+  "[&_:is(button,a,select,input,textarea,summary,[tabindex]):focus-visible]:outline-offset-2",
+  "[&_:is(button,a,select,input,textarea,summary,[tabindex]):focus-visible]:outline-siam-blue",
+  "[&_[data-inset-focus]:focus-visible]:!outline-offset-[-3px]",
+].join(" ");
+
+const ServiceColorContext = createContext<ServiceColorMap>(new Map());
+/** Staff id → dot colour (sidebar dots and card initials). */
+const StaffColorContext = createContext<ReadonlyMap<string, string>>(new Map());
+/** Keys (jobKey / eventKey) of double-booked cards. */
+const ConflictContext = createContext<ReadonlySet<string>>(new Set());
+
+function useJobSwatch(job: CalendarJobRecord): Swatch {
+  return jobSwatch(useContext(ServiceColorContext), job.serviceId);
 }
 
-function minutesOnDate(iso: string, date: string) {
-  const key = jobDate({ start: iso } as CalendarJobRecord);
-  if (key < date) return 0;
-  if (key > date) return 24 * 60;
-  return bangkokMinutes(iso);
+function useEventSwatch(event: ManualCalendarEvent): Swatch {
+  return eventSwatch(useContext(ServiceColorContext), event);
 }
 
-type DraftBlock =
-  | { kind: "job"; id: string; start: number; end: number; job: CalendarJobRecord }
-  | { kind: "event"; id: string; start: number; end: number; event: ManualCalendarEvent };
-type PlacedBlock = DraftBlock & { lane: number; lanes: number };
+function useCardExtras(key: string, staffId: string | null) {
+  const staffColors = useContext(StaffColorContext);
+  const conflicts = useContext(ConflictContext);
+  return { staffColor: staffId ? staffColors.get(staffId) : undefined, conflict: conflicts.has(key) };
+}
 
-type ColumnLayout = {
-  placed: PlacedBlock[];
-  overflows: Array<{ start: number; end: number; items: DraftBlock[] }>;
-};
+function staffInitial(name: string | null | undefined) {
+  if (!name || name === "TBD") return null;
+  return name.trim().slice(0, 1).toUpperCase() || null;
+}
 
-function placeColumn(jobs: CalendarJobRecord[], events: ManualCalendarEvent[], date: string): ColumnLayout {
-  const gridStart = CALENDAR_START_HOUR * 60;
-  const gridEnd = (CALENDAR_END_HOUR + 1) * 60;
-  const blocks: DraftBlock[] = [];
-  for (const job of jobs) {
-    if (!job.start || job.allDay) continue;
-    const start = bangkokMinutes(job.start);
-    if (start < gridStart || start > gridEnd) continue;
-    blocks.push({ kind: "job", id: job.caseId, start, end: start + 60, job });
-  }
-  for (const event of eventsOnDate(events, date)) {
-    if (event.allDay) continue;
-    const start = minutesOnDate(event.start, date);
-    const end = Math.max(minutesOnDate(event.end, date), start + 30);
-    if (end <= gridStart || start >= gridEnd) continue;
-    blocks.push({
-      kind: "event",
-      id: event.id,
-      start: Math.max(start, gridStart),
-      end: Math.min(end, gridEnd),
-      event,
-    });
-  }
-  const sorted = [...blocks].sort((a, b) => a.start - b.start || a.end - b.end);
-  const laneEnds: number[] = [];
-  const placedRaw = sorted.map((block) => {
-    let lane = laneEnds.findIndex((until) => until <= block.start);
-    if (lane < 0) {
-      lane = laneEnds.length;
-      laneEnds.push(block.end);
-    } else {
-      laneEnds[lane] = block.end;
-    }
-    return { ...block, lane };
-  });
-  const totalLanes = Math.max(laneEnds.length, 1);
-  if (totalLanes <= MAX_VISIBLE_LANES) {
-    return {
-      placed: placedRaw.map((item) => ({ ...item, lanes: totalLanes })),
-      overflows: [],
-    };
-  }
-  const visibleLanes = MAX_VISIBLE_LANES - 1;
-  const placed: PlacedBlock[] = [];
-  const hidden: DraftBlock[] = [];
-  for (const item of placedRaw) {
-    if (item.lane < visibleLanes) placed.push({ ...item, lanes: MAX_VISIBLE_LANES });
-    else hidden.push(item);
-  }
-  const overflows: ColumnLayout["overflows"] = [];
-  for (const item of hidden) {
-    const cluster = overflows.find((group) => group.start < item.end && group.end > item.start);
-    if (cluster) {
-      cluster.items.push(item);
-      cluster.start = Math.min(cluster.start, item.start);
-      cluster.end = Math.max(cluster.end, item.end);
-    } else {
-      overflows.push({ start: item.start, end: item.end, items: [item] });
-    }
-  }
-  return { placed, overflows };
+function jobTimeRange(job: CalendarJobRecord) {
+  if (!job.start) return "TBD";
+  if (job.allDay) return "Time TBD";
+  const start = bangkokMinutes(job.start);
+  return compactTimeRange(start, start + JOB_DURATION_MINUTES);
+}
+
+function eventTimeRange(event: ManualCalendarEvent) {
+  if (event.allDay) return "All day";
+  return compactTimeRange(bangkokMinutes(event.start), bangkokMinutes(event.end));
+}
+
+function eventSubtitle(event: ManualCalendarEvent) {
+  return event.serviceName ?? event.otherServiceName ?? (event.type === "appointment" ? "Appointment" : event.type === "deadline" ? "Deadline" : "Milestone");
 }
 
 export function CompanyCalendar({
@@ -501,6 +532,7 @@ export function CompanyCalendar({
   const scrolledToNow = useRef(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const pickedView = useRef(false);
+  const openAppointmentRef = useRef<(date: string, time: string) => void>(() => undefined);
   const goRef = useRef<(next: CalendarNav) => void>(() => {});
   const [navPending, startNav] = useTransition();
   const [pending, startTransition] = useTransition();
@@ -511,8 +543,18 @@ export function CompanyCalendar({
   const [move, setMove] = useState<{ caseId: string; date: string; time: string; timeTbd: boolean; label: string } | null>(null);
   const dragged = useRef(false);
   const [warnings, setWarnings] = useState<ScheduleWarning[] | null>(null);
-  const [warningMove, setWarningMove] = useState<{ caseId: string; date: string; time: string; timeTbd: boolean } | null>(null);
+  const [warningMove, setWarningMove] = useState<{ caseId: string; date: string; time: string; timeTbd: boolean; undoable: boolean } | null>(null);
   const [nowMinutes, setNowMinutes] = useState(() => bangkokClockMinutes());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [quick, setQuick] = useState<QuickFilter>("all");
+  // Shift-click in the sidebar selects several staff; this is applied in the browser only.
+  const [staffMulti, setStaffMulti] = useState<string[]>([]);
+  const [hideWeekends, setHideWeekends] = useState(false);
+  const [prefsReady, setPrefsReady] = useState(false);
+  const [peek, setPeek] = useState<{ kind: "job" | "event"; id: string; rect: DOMRect } | null>(null);
+  const peekTimer = useRef<number | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [eventConfirm, setEventConfirm] = useState<{ title: string; body: string; run: () => void } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [panel, setPanel] = useState<"sidebar" | "filters" | null>(null);
   const [searchOpen, setSearchOpen] = useState(Boolean(loadedFilters.q));
@@ -574,9 +616,19 @@ export function CompanyCalendar({
     for (const job of sourceJobs) byId.set(job.caseId, job);
     return [...byId.values()].map((job) => applyJobPatch(job, patches[job.caseId]));
   }, [sourceJobs, sourceUnscheduled, patches]);
+  // Filters first; the stat-pill quick filter applies on top, so the pills keep
+  // counting everything the other filters allow.
+  const staffSet = useMemo(() => (staffMulti.length ? new Set(staffMulti) : null), [staffMulti]);
+  const filteredJobs = useMemo(
+    () =>
+      patchedAll.filter(
+        (job) => job.start && jobMatchesFilters(job, filters) && (!staffSet || (job.staffId ? staffSet.has(job.staffId) : staffSet.has("tbd")))
+      ),
+    [patchedAll, filters, staffSet]
+  );
   const jobs = useMemo(
-    () => patchedAll.filter((job) => job.start && jobMatchesFilters(job, filters)),
-    [patchedAll, filters]
+    () => (quick === "all" ? filteredJobs : filteredJobs.filter((job) => jobMatchesQuick(job, quick, nowMs))),
+    [filteredJobs, quick, nowMs]
   );
   const unscheduled = useMemo(
     () => patchedAll.filter((job) => !job.start && jobMatchesFilters(job, filters)),
@@ -591,15 +643,29 @@ export function CompanyCalendar({
     }
     return [...byId.values()];
   }, [sourceEvents, eventEdits]);
+  const filteredEvents = useMemo(
+    () =>
+      mergedEvents.filter(
+        (event) => eventMatchesFilters(event, filters) && (!staffSet || (event.staffId ? staffSet.has(event.staffId) : staffSet.has("tbd")))
+      ),
+    [mergedEvents, filters, staffSet]
+  );
   const events = useMemo(
-    () => mergedEvents.filter((event) => eventMatchesFilters(event, filters)),
-    [mergedEvents, filters]
+    () => (quick === "all" ? filteredEvents : filteredEvents.filter((event) => eventMatchesQuick(event, quick, nowMs))),
+    [filteredEvents, quick, nowMs]
   );
   const summary = useMemo(
     () => calendarSummary(jobs),
     [jobs]
   );
   const jobsByDate = useMemo(() => indexJobsByDate(jobs), [jobs]);
+  const serviceColors = useMemo(() => buildServiceColors(services), [services]);
+  const staffColors = useMemo(() => buildStaffColors([...staff, ...freelancers]), [staff, freelancers]);
+  // Double-booking looks at everything loaded, not just what the filters show:
+  // a clash with a hidden appointment is still a clash.
+  const allBusy = useMemo(() => busyItems(patchedAll, mergedEvents), [patchedAll, mergedEvents]);
+  const conflicts = useMemo(() => findConflicts(allBusy), [allBusy]);
+  const legend = useMemo(() => legendEntries(serviceColors, jobs, events), [serviceColors, jobs, events]);
   const staffCounts = useMemo(() => staffWorkloadCounts(jobs), [jobs]);
 
   const selected = useMemo(
@@ -613,18 +679,78 @@ export function CompanyCalendar({
   const agenda = agendaDates(displayAnchor);
   const rangeDates = displaySpan ? datesInRange(displaySpan.from, displaySpan.to) : [];
   const showingRange = rangeDates.length > 0;
-  const summaryDate = showingRange ? (displaySpan?.from ?? displayAnchor) : displayView === "day" || displayView === "agenda" ? displayAnchor : today;
-  const daySummary = useMemo(
-    () => summarizeDayJobs(jobsOnDateFromIndex(jobsByDate, summaryDate), nowMinutes),
-    [jobsByDate, summaryDate, nowMinutes]
-  );
+  const shownDates = visibleDates({ view: displayView, anchor: displayAnchor, rangeDates, week, threeDays, agenda, monthDates });
+  const shownKey = shownDates.join(",");
+  const todayInView = shownDates.includes(today);
+  const stats = useMemo(() => {
+    const byDate = indexJobsByDate(filteredJobs);
+    const dates = shownKey.split(",");
+    const rangeJobs = dates.flatMap((date) => jobsOnDateFromIndex(byDate, date));
+    const rangeEvents = [...new Map(dates.flatMap((date) => eventsOnDate(filteredEvents, date)).map((event) => [event.id, event])).values()];
+    return rangeStats(rangeJobs, rangeEvents, nowMs);
+  }, [filteredJobs, filteredEvents, shownKey, nowMs]);
   const jobDates = useMemo(() => new Set(jobsByDate.keys()), [jobsByDate]);
   const mine = Boolean(currentUserId && staff.some((person) => person.id === currentUserId));
-  const filtersActive = Boolean(filters.provinces.length || filters.staffId || filters.serviceId || (filters.status && filters.status !== "all") || filters.q);
+  const staffChipOptions = useMemo(
+    () => [
+      { value: "tbd", label: "Unassigned (TBD)" },
+      ...staff.map((person) => ({ value: person.id, label: staffLabel(person) })),
+      ...freelancers.map((person) => ({ value: person.id, label: `${staffLabel(person)} (freelancer)` })),
+    ],
+    [staff, freelancers]
+  );
+  const provinceChipOptions = useMemo(
+    () => [{ value: PROVINCE_NEEDED_TOKEN, label: "Province needed" }, ...provinceOptions().map((name) => ({ value: name, label: name }))],
+    []
+  );
+  const selectedStaff = staffMulti.length ? staffMulti : filters.staffId ? [filters.staffId] : [];
+  const staffChoices = useMemo(
+    () => [
+      ...staff.map((person) => ({ value: person.id, label: staffLabel(person) })),
+      ...freelancers.map((person) => ({ value: person.id, label: `${staffLabel(person)} (freelancer)` })),
+    ],
+    [staff, freelancers]
+  );
+  const serviceChipOptions = useMemo(() => services.map((service) => ({ value: service.id, label: service.name })), [services]);
+  const activeFilterCount =
+    (filters.staffId || staffMulti.length ? 1 : 0) + (filters.provinces.length ? 1 : 0) + (filters.serviceId ? 1 : 0) + (filters.status && filters.status !== "all" ? 1 : 0) + (quick !== "all" ? 1 : 0);
 
   useEffect(() => {
     setSidebarOpen(readSidebarOpen());
   }, []);
+
+  // Restore saved filters once, unless the link already carries its own.
+  useEffect(() => {
+    const prefs = readPrefs();
+    const params = new URLSearchParams(window.location.search);
+    const linkHasFilters = ["provinces", "staff", "service", "status", "q"].some((key) => params.has(key));
+    if (!linkHasFilters && (prefs.provinces.length || prefs.staffId || prefs.serviceId || prefs.status !== "all")) {
+      const restored = { provinces: prefs.provinces, staffId: prefs.staffId, serviceId: prefs.serviceId, status: prefs.status };
+      applyBrowse(restored);
+      // On first load Next's router writes its own URL after child effects; write ours again once it has.
+      window.setTimeout(() => writeBrowseUrl(restored), 0);
+    }
+    if (!linkHasFilters) {
+      setQuick(prefs.quick);
+      setStaffMulti(prefs.staffMulti);
+    }
+    setHideWeekends(prefs.hideWeekends);
+    setPrefsReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
+  }, []);
+
+  useEffect(() => {
+    if (!prefsReady) return;
+    writePrefs({
+      provinces: filters.provinces,
+      staffId: filters.staffId,
+      serviceId: filters.serviceId,
+      status: filters.status || "all",
+      quick,
+      staffMulti,
+      hideWeekends,
+    });
+  }, [prefsReady, filters.provinces, filters.staffId, filters.serviceId, filters.status, quick, staffMulti, hideWeekends]);
 
   useEffect(() => {
     putCalendarRangeCache(serverKey, {
@@ -660,7 +786,10 @@ export function CompanyCalendar({
   }, [displayView, displayAnchor, week, threeDays, today, nowMinutes, showingRange]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNowMinutes(bangkokClockMinutes()), 60_000);
+    const timer = window.setInterval(() => {
+      setNowMinutes(bangkokClockMinutes());
+      setNowMs(Date.now());
+    }, 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -737,6 +866,8 @@ export function CompanyCalendar({
       const target = event.target as HTMLElement | null;
       const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
       if (event.key === "Escape") {
+        setPeek(null);
+        setEventConfirm(null);
         setSelectedId(null);
         setOverflowList(null);
         setWarnings(null);
@@ -747,7 +878,7 @@ export function CompanyCalendar({
         setEventEditor(null);
         return;
       }
-      if (typing || event.metaKey || event.ctrlKey || event.altKey || selectedId || move || warnings) return;
+      if (typing || event.metaKey || event.ctrlKey || event.altKey || selectedId || move || warnings || eventEditor || eventConfirm) return;
       if (event.key === "t" || event.key === "T") {
         event.preventDefault();
         goRef.current({ date: today, clearRange: true });
@@ -757,14 +888,18 @@ export function CompanyCalendar({
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
         goRef.current(stepRange(displaySpan, displayAnchor, displayView, 1));
-      } else if (event.key === "d") goRef.current({ view: "day", clearRange: true });
-      else if (event.key === "w") goRef.current({ view: "week", clearRange: true });
-      else if (event.key === "m") goRef.current({ view: "month", clearRange: true });
-      else if (event.key === "a") goRef.current({ view: "agenda", clearRange: true });
+      } else if (event.key === "d" || event.key === "D") goRef.current({ view: "day", clearRange: true });
+      else if (event.key === "w" || event.key === "W") goRef.current({ view: "week", clearRange: true });
+      else if (event.key === "m" || event.key === "M") goRef.current({ view: "month", clearRange: true });
+      else if (event.key === "a" || event.key === "A") goRef.current({ view: "agenda", clearRange: true });
+      else if (event.key === "n" || event.key === "N") {
+        event.preventDefault();
+        openAppointmentRef.current(displayAnchor, "09:00");
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [displayAnchor, displayView, today, selectedId, move, warnings, displaySpan]);
+  }, [displayAnchor, displayView, today, selectedId, move, warnings, displaySpan, eventEditor, eventConfirm]);
 
   function buildHref(next: CalendarNav) {
     const params = new URLSearchParams();
@@ -872,6 +1007,24 @@ export function CompanyCalendar({
     writeBrowseUrl(merged);
   }
 
+  /** Click picks one person; shift-click adds or removes people. */
+  function selectStaff(staffId: string, additive: boolean) {
+    if (!additive || !staffId) {
+      setStaffMulti([]);
+      applyBrowse({ staffId });
+      return;
+    }
+    const base = selectedStaff;
+    const next = base.includes(staffId) ? base.filter((id) => id !== staffId) : [...base, staffId];
+    if (next.length <= 1) {
+      setStaffMulti([]);
+      applyBrowse({ staffId: next[0] ?? "" });
+      return;
+    }
+    if (filters.staffId) applyBrowse({ staffId: "" });
+    setStaffMulti(next);
+  }
+
   function applyProvinces(next: string[]) {
     applyBrowse({ provinces: next });
   }
@@ -888,6 +1041,8 @@ export function CompanyCalendar({
   }
 
   function clearBrowseFilters() {
+    setQuick("all");
+    setStaffMulti([]);
     if (loadedFilters.q.trim()) {
       go({ provinces: [], staffId: "", serviceId: "", status: "all", q: "" });
       return;
@@ -976,7 +1131,8 @@ export function CompanyCalendar({
     };
   }
 
-  function requestReschedule(caseId: string, date: string, time: string, timeTbd: boolean, acknowledge = false) {
+  function requestReschedule(caseId: string, date: string, time: string, timeTbd: boolean, acknowledge = false, undoable = false) {
+    const original = patchedAll.find((job) => job.caseId === caseId) ?? null;
     const clock = timeTbd ? "00:00" : time;
     const scheduled = bangkokDateTime(date, clock);
     if (!scheduled) {
@@ -998,15 +1154,139 @@ export function CompanyCalendar({
       });
       if (!result.ok && result.confirm?.length) {
         restorePatch(caseId, previous);
-        setWarningMove({ caseId, date, time, timeTbd });
+        setWarningMove({ caseId, date, time, timeTbd, undoable });
         setWarnings(result.confirm);
         return;
       }
       if (!result.ok) {
         restorePatch(caseId, previous);
         setError(result.error ?? "Unable to reschedule job.");
+        return;
+      }
+      if (undoable && original?.start) {
+        const back = { date: jobDate(original), time: clockOf(original.start, original.allDay) ?? "09:00", timeTbd: original.allDay };
+        setToast({
+          id: Date.now(),
+          message: `Moved ${original.customerName} to ${whenLabel(date, timeTbd ? null : time)}`,
+          // Restoring the old slot is acknowledged: it was already booked there.
+          undo: () => requestReschedule(caseId, back.date, back.time, back.timeTbd, true, false),
+        });
       }
     });
+  }
+
+  /** Saves a changed manual appointment (move, resize, reassign) optimistically, asks first on a staff double-booking, and offers Undo. */
+  function saveEventChange(manual: ManualCalendarEvent, input: ManualEventDraft, message: string, undoable = true) {
+    const commit = () => {
+      const optimistic = eventFromDraft(input, manual.id);
+      const previous = eventEditsRef.current[manual.id];
+      if (optimistic) setEventEdits((current) => ({ ...current, [manual.id]: optimistic }));
+      setError(null);
+      setEventEditor(null);
+      setEventConfirm(null);
+      startTransition(async () => {
+        const result = await saveManualEventAction(input);
+        if (!result.ok) {
+          setEventEdits((current) => {
+            const next = { ...current };
+            if (previous === undefined) delete next[manual.id];
+            else next[manual.id] = previous;
+            return next;
+          });
+          setError(result.error);
+          return;
+        }
+        if (!undoable) return;
+        const back = movedManualEvent(manual, bangkokDateInputValue(new Date(manual.start)), manual.allDay ? null : clockOf(manual.start, false));
+        if (!back || !optimistic) return;
+        setToast({
+          id: Date.now(),
+          message,
+          undo: () => saveEventChange(optimistic, back, `Restored ${manual.title}`, false),
+        });
+      });
+    };
+    const candidate = eventFromDraft(input, manual.id);
+    const busy = candidate ? eventBusy(candidate) : null;
+    const clashes = busy ? conflictsFor(busy, allBusy) : [];
+    if (clashes.length && candidate) {
+      setEventConfirm({
+        title: "Double-booking",
+        body: `${candidate.staffName ?? "This person"} already has ${clashes.map((item) => item.label).join(", ")} at that time. Save anyway?`,
+        run: commit,
+      });
+      return;
+    }
+    commit();
+  }
+
+  function eventStart(manual: ManualCalendarEvent) {
+    return { date: bangkokDateInputValue(new Date(manual.start)), time: manual.allDay ? null : clockOf(manual.start, false) };
+  }
+
+  function resizeEvent(id: string, date: string, endMinutes: number) {
+    const manual = events.find((item) => item.id === id);
+    if (!manual || manual.allDay) return;
+    const start = eventStart(manual);
+    const base = movedManualEvent(manual, start.date, start.time);
+    if (!base) return;
+    const endTime = minutesToClock(endMinutes);
+    if (base.endDate === date && base.endTime === endTime) return;
+    saveEventChange(manual, { ...base, endDate: date, endTime }, `${manual.title} now ends at ${clockLabel(`${date}T${endTime}:00+07:00`, false)}`);
+  }
+
+  function reassignEvent(id: string, staffId: string | null) {
+    const manual = mergedEvents.find((item) => item.id === id);
+    if (!manual) return;
+    const start = eventStart(manual);
+    const base = movedManualEvent(manual, start.date, start.time);
+    if (!base) return;
+    const person = findAssignee(staff, freelancers, staffId);
+    saveEventChange(manual, { ...base, staffId }, `Assigned ${manual.title} to ${person ? staffLabel(person) : "nobody"}`);
+  }
+
+  function assignStaff(caseId: string, staffId: string | null) {
+    const previous = patchesRef.current[caseId];
+    const person = findAssignee(staff, freelancers, staffId);
+    rememberPatch(caseId, { staffId, staffName: person ? staffLabel(person) : "TBD" });
+    setError(null);
+    startTransition(async () => {
+      const result = await assignCalendarStaffAction(caseId, staffId);
+      if (!result.ok) {
+        restorePatch(caseId, previous);
+        setError(result.error ?? "Unable to change staff.");
+      }
+    });
+  }
+
+  function markStatus(caseId: string, status: "completed" | "cancelled") {
+    const previous = patchesRef.current[caseId];
+    rememberPatch(caseId, { status });
+    setError(null);
+    startTransition(async () => {
+      const result = await setCalendarJobStatusAction(caseId, status);
+      if (!result.ok) {
+        restorePatch(caseId, previous);
+        setError(result.error ?? "Unable to update the job.");
+      }
+    });
+  }
+
+  // Quick view: open after a short hover (or at once on focus), close a moment after leaving so the pointer can reach it.
+  function clearPeekTimer() {
+    if (peekTimer.current) window.clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+  }
+  function showPeek(kind: "job" | "event", id: string, element: HTMLElement, immediate: boolean) {
+    clearPeekTimer();
+    const open = () => setPeek({ kind, id, rect: element.getBoundingClientRect() });
+    if (immediate) open();
+    else peekTimer.current = window.setTimeout(open, 350);
+  }
+  function hidePeek(immediate = false) {
+    clearPeekTimer();
+    if (immediate) setPeek(null);
+    else peekTimer.current = window.setTimeout(() => setPeek(null), 200);
   }
 
   function clockOf(iso: string | null, allDay: boolean) {
@@ -1020,9 +1300,9 @@ export function CompanyCalendar({
       const time = requested === "keep" ? (job?.start ? clockOf(job.start, job.allDay) : "09:00") : requested;
       const timeTbd = time === null;
       if (job?.start && jobDate(job) === date && clockOf(job.start, job.allDay) === time) return;
-      const label = timeTbd ? `${dayHeading(date)}, time TBD` : `${dayHeading(date)} at ${clockLabel(`${date}T${time}:00+07:00`, false)}`;
       setSelectedId(null);
-      setMove({ caseId: payload.id, date, time: time ?? "09:00", timeTbd, label });
+      // Saved at once with an Undo toast; the server still asks before a staff double-booking.
+      requestReschedule(payload.id, date, time ?? "09:00", timeTbd, false, true);
       return;
     }
     const manual = events.find((item) => item.id === payload.id);
@@ -1031,35 +1311,23 @@ export function CompanyCalendar({
     if (bangkokDateInputValue(new Date(manual.start)) === date && clockOf(manual.start, manual.allDay) === time) return;
     const input = movedManualEvent(manual, date, time);
     if (!input) return;
-    const optimistic = eventFromDraft(input, manual.id);
-    const previous = eventEditsRef.current[manual.id];
-    if (optimistic) setEventEdits((current) => ({ ...current, [manual.id]: optimistic }));
-    setError(null);
-    setEventEditor(null);
-    startTransition(async () => {
-      const result = await saveManualEventAction(input);
-      if (!result.ok) {
-        setEventEdits((current) => {
-          const next = { ...current };
-          if (previous === undefined) delete next[manual.id];
-          else next[manual.id] = previous;
-          return next;
-        });
-        setError(result.error);
-      }
-    });
+    saveEventChange(manual, input, `Moved ${manual.title} to ${whenLabel(date, time)}`);
   }
 
-  function openAppointment(date: string, time: string) {
+  function openAppointment(date: string, time: string, endTime?: string) {
     setSelectedId(null);
+    setPeek(null);
     setEventEditor({
       mode: "create",
       date,
       time,
+      endTime,
       staffId: filters.staffId && filters.staffId !== "tbd" ? filters.staffId : undefined,
       province: filters.provinces.length === 1 && filters.provinces[0] ? filters.provinces[0] : undefined,
     });
   }
+
+  openAppointmentRef.current = openAppointment;
 
   function openSearchResult(job: CalendarJobRecord) {
     const date = jobDate(job) || displayAnchor;
@@ -1068,6 +1336,17 @@ export function CompanyCalendar({
     setDraftQ("");
     go({ date, q: "", view: displayView === "month" ? "day" : displayView });
   }
+
+  const peekTarget: PeekTarget | null = (() => {
+    if (!peek) return null;
+    if (peek.kind === "job") {
+      const job = patchedAll.find((item) => item.caseId === peek.id);
+      return job ? { kind: "job", job, rect: peek.rect } : null;
+    }
+    const event = mergedEvents.find((item) => item.id === peek.id);
+    return event ? { kind: "event", event, rect: peek.rect } : null;
+  })();
+  const closeToast = useCallback(() => setToast(null), []);
 
   const title = showingRange && displaySpan
     ? weekRangeTitle(displaySpan.from, displaySpan.to)
@@ -1090,11 +1369,17 @@ export function CompanyCalendar({
           ? shortMonthDay(displayAnchor)
           : `${shortMonthDay(threeDays[0])} – ${Number(threeDays[2].slice(-2))}`;
 
-  const gridDays = displayView === "week" ? week : displayView === "threeday" ? threeDays : [displayAnchor];
+  const gridDays =
+    displayView === "week" ? (hideWeekends ? week.filter((date) => !isWeekend(date)) : week) : displayView === "threeday" ? threeDays : [displayAnchor];
 
   return (
-    <>
-      <div className="print:hidden -mx-4 -my-4 flex h-[calc(100dvh-3.5rem)] flex-col bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 md:-mx-6 md:-my-6 dark:bg-gray-950 dark:text-gray-100">
+    <ServiceColorContext.Provider value={serviceColors}>
+    <StaffColorContext.Provider value={staffColors}>
+    <ConflictContext.Provider value={conflicts.keys}>
+    {/* display:contents wrapper so the focus style also reaches dialogs, the quick view and the toast. */}
+    <div className={`contents ${FOCUS_RINGS}`}>
+      {/* Negative margins cancel AdminChrome main padding (p-4 / md:p-6, pb-24) so the calendar fills the screen and only its own panes scroll. */}
+      <div className="print:hidden -mx-4 -mb-24 -mt-4 flex h-[calc(100dvh-3.5rem)] flex-col bg-white pb-[env(safe-area-inset-bottom)] text-gray-900 md:-mx-6 md:-mt-6 dark:bg-gray-950 dark:text-gray-100">
         {navPending && <div className="h-0.5 shrink-0 animate-pulse bg-siam-blue" aria-hidden />}
         <header className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-gray-200 px-2 py-1.5 dark:border-gray-800 sm:gap-2 sm:px-3">
           <button
@@ -1116,7 +1401,9 @@ export function CompanyCalendar({
             </button>
             <button
               type="button"
-              className={`h-9 rounded-md px-3 text-sm font-medium ${displayAnchor === today && !displaySpan ? "text-gray-400" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}
+              disabled={todayInView}
+              title={todayInView ? "Today is already in view" : "Go to today (T)"}
+              className="h-9 rounded-md px-3 text-sm font-semibold text-gray-900 hover:bg-gray-100 disabled:cursor-default disabled:font-medium disabled:text-gray-400 disabled:hover:bg-transparent dark:text-gray-100 dark:hover:bg-gray-800"
               onClick={goToday}
             >
               Today
@@ -1225,20 +1512,12 @@ export function CompanyCalendar({
             >
               <Search className="h-5 w-5" />
             </button>
-            <button
-              type="button"
-              className="hidden h-10 items-center gap-1 rounded-lg bg-amber-400 px-3 text-sm font-semibold text-gray-900 hover:bg-amber-300 lg:inline-flex"
-              onClick={() => openAppointment(displayAnchor, "09:00")}
-            >
-              <Plus className="h-4 w-4" />
-              Appointment
-            </button>
-            <Link href={createHref(displayAnchor, "09:00")} className="hidden h-10 items-center rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50 lg:inline-flex dark:border-gray-600 dark:hover:bg-gray-900">
-              Job
-            </Link>
-            <Link href="/staff-calendar" className="hidden h-10 items-center rounded-lg px-2.5 text-sm font-medium text-siam-blue lg:inline-flex">
-              Staff
-            </Link>
+            <NewMenu
+              items={[
+                { label: "Appointment", hint: "Quick booking on the calendar", onSelect: () => openAppointment(displayAnchor, "09:00") },
+                { label: "Job", hint: "Full job with client and invoice", onSelect: () => router.push(createHref(displayAnchor, "09:00")) },
+              ]}
+            />
             <button
               type="button"
               className="hidden h-10 w-10 items-center justify-center rounded-lg border border-gray-300 hover:bg-gray-50 lg:inline-flex dark:border-gray-600 dark:hover:bg-gray-900"
@@ -1250,95 +1529,95 @@ export function CompanyCalendar({
           </div>
         </header>
 
-        {daySummary.total > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-gray-800 dark:bg-slate-900/40" aria-label="Daily summary">
-            <span className="font-semibold text-gray-800 dark:text-gray-100">{shortMonthDay(summaryDate)} · {daySummary.total} total</span>
-            <span className="text-gray-600 dark:text-gray-300">Upcoming {daySummary.upcoming}</span>
-            <span className="text-gray-600 dark:text-gray-300">Done {daySummary.completed}</span>
-            {daySummary.unassigned > 0 && <span className="font-medium text-amber-700 dark:text-amber-300">Unassigned {daySummary.unassigned}</span>}
-            {daySummary.attention > 0 && <span className="font-medium text-siam-blue">Needs attention {daySummary.attention}</span>}
-            {daySummary.cancelled > 0 && <span className="text-gray-500">Cancelled {daySummary.cancelled}</span>}
-            {updatedLabel && <span className="ml-auto hidden text-gray-500 sm:inline">Updated {updatedLabel}</span>}
-          </div>
-        )}
-
         {rangeError && (
           <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100" role="alert">
             {rangeError}
           </p>
         )}
-        <div className="hidden shrink-0 flex-wrap items-center gap-2 border-b border-gray-200 px-3 py-2 lg:flex dark:border-gray-800">
-          <DateRangePicker
-            span={displaySpan}
-            anchor={displayAnchor}
-            today={today}
-            jobDates={jobDates}
-            monthAnchor={pickerMonth}
-            showMonth={false}
-            onMonth={setPickerMonth}
-            onApply={(next) => go({ from: next.from, to: next.to, date: next.from })}
-            onClear={() => go({ date: displayAnchor, clearRange: true })}
+        {/* Row 2: filter chips on the left, stat pills + legend on the right. The custom date range lives in the title popover.
+            Below lg the row scrolls sideways instead of wrapping (popovers are fixed-positioned so they are not clipped). */}
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto overscroll-x-contain border-b border-gray-200 px-3 py-1.5 lg:overflow-visible dark:border-gray-800" role="toolbar" aria-label="Filters and summary">
+          <FilterChip
+            label="Staff"
+            allLabel="Everyone"
+            options={staffChipOptions}
+            selected={selectedStaff}
+            multi
+            onSelect={(staffId) => selectStaff(staffId, true)}
+            onClear={() => selectStaff("", false)}
           />
-          <FilterSelect label="Assigned" value={filters.staffId} onChange={(staffId) => applyBrowse({ staffId })}>
-            <option value="">Everyone</option>
-            <option value="tbd">TBD</option>
-            <AssigneeOptions staff={staff} freelancers={freelancers} />
-          </FilterSelect>
-          <FilterSelect
+          <FilterChip
             label="Province"
-            value={filters.provinces.length === 1 ? filters.provinces[0] || PROVINCE_NEEDED_TOKEN : ""}
-            onChange={(province) =>
-              applyProvinces(province === PROVINCE_NEEDED_TOKEN ? [""] : province ? [province] : [])
-            }
-          >
-            <option value="">{filters.provinces.length > 1 ? `${filters.provinces.length} provinces` : "All provinces"}</option>
-            <option value={PROVINCE_NEEDED_TOKEN}>Province needed</option>
-            {provinceOptions().map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </FilterSelect>
-          <FilterSelect label="Service" value={filters.serviceId} onChange={(serviceId) => applyBrowse({ serviceId })}>
-            <option value="">All services</option>
-            {services.map((service) => (
-              <option key={service.id} value={service.id}>{service.name}</option>
-            ))}
-          </FilterSelect>
-          <FilterSelect label="Status" value={filters.status || "all"} onChange={(status) => applyBrowse({ status })}>
-            <option value="all">All statuses</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="completed">Completed</option>
-            <option value="tbd">TBD</option>
-          </FilterSelect>
-          {filtersActive && (
-            <button type="button" className="h-10 rounded-full px-3 text-sm font-medium text-siam-blue" onClick={clearBrowseFilters}>
-              Clear filters
+            allLabel="All"
+            multi
+            options={provinceChipOptions}
+            selected={filters.provinces.map((name) => name || PROVINCE_NEEDED_TOKEN)}
+            onSelect={toggleProvince}
+            onClear={() => applyProvinces([])}
+          />
+          <FilterChip
+            label="Service"
+            allLabel="All"
+            options={serviceChipOptions}
+            selected={filters.serviceId ? [filters.serviceId] : []}
+            onSelect={(serviceId) => applyBrowse({ serviceId })}
+            onClear={() => applyBrowse({ serviceId: "" })}
+          />
+          <FilterChip
+            label="Status"
+            allLabel="All"
+            options={STATUS_CHIP_OPTIONS}
+            selected={filters.status && filters.status !== "all" ? [filters.status] : []}
+            onSelect={(status) => applyBrowse({ status })}
+            onClear={() => applyBrowse({ status: "all" })}
+          />
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              className="h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-semibold text-siam-blue lg:h-9 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-siam-blue dark:hover:bg-gray-800"
+              onClick={clearBrowseFilters}
+            >
+              Clear all ({activeFilterCount})
             </button>
           )}
-        </div>
-        {summary.provinces.length > 0 && (
-          <div className="hidden shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 px-3 py-1.5 text-xs lg:flex dark:border-gray-800" aria-label="Province legend">
-            {summary.provinces.slice(0, 12).map((item) => (
-              <span key={item.name} className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.accent }} />
-                {item.name}
-              </span>
-            ))}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5" role="group" aria-label="Summary for the dates shown. Click a count to filter by it.">
+            {(
+              [
+                { key: "all", label: "Total", value: stats.total },
+                { key: "upcoming", label: "Upcoming", value: stats.upcoming },
+                { key: "done", label: "Done", value: stats.done },
+                { key: "unassigned", label: "Unassigned", value: stats.unassigned },
+              ] as const
+            ).map((pill) => {
+              const pressed = quick === pill.key;
+              const warn = pill.key === "unassigned" && pill.value > 0 && !pressed;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  aria-pressed={pressed}
+                  title={pill.key === "all" ? "Show everything" : `Show only ${pill.label.toLowerCase()}`}
+                  className={`inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-sm lg:h-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-siam-blue focus-visible:ring-offset-1 ${
+                    pressed
+                      ? "border-siam-navy bg-siam-navy text-white"
+                      : warn
+                        ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                        : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+                  }`}
+                  onClick={() => setQuick(pressed && pill.key !== "all" ? "all" : pill.key)}
+                >
+                  {pill.label}
+                  <span className="font-bold tabular-nums">{pill.value}</span>
+                </button>
+              );
+            })}
+            <PopoverButton label="Legend" icon={<Info className="h-5 w-5" aria-hidden />}>
+              <CalendarLegend entries={legend} compact />
+            </PopoverButton>
+            {updatedLabel && <span className="hidden whitespace-nowrap text-xs text-gray-600 2xl:inline dark:text-gray-400">Updated {updatedLabel}</span>}
           </div>
-        )}
-        {summary.provinces.length > 0 && (
-          <details className="shrink-0 border-b border-gray-200 px-3 lg:hidden dark:border-gray-800">
-            <summary className="flex h-11 cursor-pointer items-center text-sm font-medium">Province legend</summary>
-            <ul className="space-y-1 pb-2">
-              {summary.provinces.slice(0, 12).map((item) => (
-                <li key={item.name} className="flex items-center gap-2 text-sm">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.accent }} />
-                  {item.name}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        </div>
+        {/* The legend is the (i) button in row 2 on every screen size now. */}
 
         {searchOpen && (
           <div className="shrink-0 border-b border-gray-200 px-3 py-2 dark:border-gray-800">
@@ -1410,6 +1689,11 @@ export function CompanyCalendar({
                 freelancers={freelancers}
                 staffCounts={staffCounts}
                 filters={filters}
+                selectedStaff={selectedStaff}
+                staffColors={staffColors}
+                conflictStaff={conflicts.staff}
+                hideWeekends={hideWeekends}
+                onHideWeekends={setHideWeekends}
                 summary={summary}
                 unscheduled={unscheduled}
                 mine={mine}
@@ -1420,7 +1704,7 @@ export function CompanyCalendar({
                 pending={pending}
                 onMiniMonth={setMiniMonth}
                 onPickDate={(date) => go({ date })}
-                onStaff={(staffId) => applyBrowse({ staffId })}
+                onStaff={selectStaff}
                 onProvince={toggleProvince}
                 onStatus={(status) => applyBrowse({ status })}
                 onOpenJob={setSelectedId}
@@ -1491,6 +1775,10 @@ export function CompanyCalendar({
           <div
             ref={scroller}
             className="min-w-0 flex-1 overflow-auto"
+            onScroll={() => {
+              if (peek) hidePeek(true);
+            }}
+            aria-busy={navPending}
             onTouchStart={(event) => {
               const point = event.changedTouches[0];
               touch.current = point ? { x: point.clientX, y: point.clientY } : null;
@@ -1511,7 +1799,30 @@ export function CompanyCalendar({
               go({ date: shiftAnchor(displayAnchor, step, direction) });
             }}
           >
-            {showingRange && (
+            {navPending && <CalendarSkeleton />}
+            {!navPending && stats.total === 0 && (
+              // Shown over the empty grid; the grid stays usable for adding appointments.
+              <div className="pointer-events-none sticky left-0 top-0 z-20 flex h-0 justify-center overflow-visible px-4" role="status">
+                <div className="pointer-events-auto mt-24 flex h-fit items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm shadow-md">
+                  {activeFilterCount > 0 || quick !== "all" ? (
+                    <>
+                      <span className="text-gray-800">No results for these filters.</span>
+                      <button type="button" className="font-semibold text-siam-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-siam-blue" onClick={clearBrowseFilters}>
+                        Clear filters
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-gray-800">No appointments in this period.</span>
+                      <button type="button" className="font-semibold text-siam-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-siam-blue" onClick={() => openAppointment(displayAnchor, "09:00")}>
+                        New appointment (N)
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            {!navPending && showingRange && (
               <AgendaList
                 dates={rangeDates}
                 jobsByDate={jobsByDate}
@@ -1525,7 +1836,7 @@ export function CompanyCalendar({
                 }}
               />
             )}
-            {!showingRange && displayView === "month" && (
+            {!navPending && !showingRange && displayView === "month" && (
               <MonthGrid
                 dates={monthDates}
                 monthKey={displayAnchor.slice(0, 7)}
@@ -1544,7 +1855,7 @@ export function CompanyCalendar({
                 dragged={dragged}
               />
             )}
-            {!showingRange && (displayView === "week" || displayView === "threeday") && (
+            {!navPending && !showingRange && (displayView === "week" || displayView === "threeday") && (
               <>
                 <div className={displayView === "week" ? "hidden md:block" : "block"}>
                   <TimeGrid
@@ -1562,6 +1873,9 @@ export function CompanyCalendar({
                     onDrop={handleDrop}
                     onAddAppointment={openAppointment}
                     dragged={dragged}
+                    onPeek={showPeek}
+                    onPeekEnd={hidePeek}
+                    onResize={resizeEvent}
                   />
                 </div>
                 {displayView === "week" && (
@@ -1586,7 +1900,7 @@ export function CompanyCalendar({
                 )}
               </>
             )}
-            {!showingRange && displayView === "day" && (
+            {!navPending && !showingRange && displayView === "day" && (
               <DaySchedule
                 date={displayAnchor}
                 jobs={jobsOnDateFromIndex(jobsByDate, displayAnchor)}
@@ -1604,7 +1918,7 @@ export function CompanyCalendar({
                 detailed
               />
             )}
-            {!showingRange && displayView === "agenda" && (
+            {!navPending && !showingRange && displayView === "agenda" && (
               <AgendaList
                 dates={agenda}
                 jobsByDate={jobsByDate}
@@ -1623,7 +1937,7 @@ export function CompanyCalendar({
 
         <button
           type="button"
-          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-siam-blue text-white shadow-lg lg:hidden"
+          className="fixed bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-[max(1.25rem,env(safe-area-inset-right))] z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-siam-blue text-white shadow-lg lg:hidden"
           aria-label="Add appointment"
           onClick={() => openAppointment(displayAnchor, "09:00")}
         >
@@ -1720,6 +2034,11 @@ export function CompanyCalendar({
                 freelancers={freelancers}
                 staffCounts={staffCounts}
                 filters={filters}
+                selectedStaff={selectedStaff}
+                staffColors={staffColors}
+                conflictStaff={conflicts.staff}
+                hideWeekends={hideWeekends}
+                onHideWeekends={setHideWeekends}
                 summary={summary}
                 unscheduled={unscheduled}
                 mine={mine}
@@ -1730,7 +2049,7 @@ export function CompanyCalendar({
                 pending={pending}
                 onMiniMonth={setMiniMonth}
                 onPickDate={(date) => { setPanel(null); go({ date }); }}
-                onStaff={(staffId) => applyBrowse({ staffId })}
+                onStaff={selectStaff}
                 onProvince={toggleProvince}
                 onStatus={(status) => applyBrowse({ status })}
                 onOpenJob={(id) => { setPanel(null); setSelectedId(id); }}
@@ -1828,20 +2147,7 @@ export function CompanyCalendar({
           error={error}
           onClose={() => setSelectedId(null)}
           onReschedule={(date, time, timeTbd) => requestReschedule(selected.caseId, date, time, timeTbd)}
-          onStaff={(staffId) => {
-            const caseId = selected.caseId;
-            const previous = patchesRef.current[caseId];
-            const person = findAssignee(staff, freelancers, staffId);
-            rememberPatch(caseId, { staffId, staffName: person ? staffLabel(person) : "TBD" });
-            setError(null);
-            startTransition(async () => {
-              const result = await assignCalendarStaffAction(caseId, staffId);
-              if (!result.ok) {
-                restorePatch(caseId, previous);
-                setError(result.error ?? "Unable to change staff.");
-              }
-            });
-          }}
+          onStaff={(staffId) => assignStaff(selected.caseId, staffId)}
           onProvince={(province) => {
             const caseId = selected.caseId;
             const previous = patchesRef.current[caseId];
@@ -1855,19 +2161,7 @@ export function CompanyCalendar({
               }
             });
           }}
-          onStatus={(status) => {
-            const caseId = selected.caseId;
-            const previous = patchesRef.current[caseId];
-            rememberPatch(caseId, { status });
-            setError(null);
-            startTransition(async () => {
-              const result = await setCalendarJobStatusAction(caseId, status);
-              if (!result.ok) {
-                restorePatch(caseId, previous);
-                setError(result.error ?? "Unable to update the job.");
-              }
-            });
-          }}
+          onStatus={(status) => markStatus(selected.caseId, status)}
         />
       )}
 
@@ -1898,11 +2192,58 @@ export function CompanyCalendar({
             setWarningMove(null);
           }}
           onConfirm={() =>
-            requestReschedule(warningMove.caseId, warningMove.date, warningMove.time, warningMove.timeTbd, true)
+            requestReschedule(warningMove.caseId, warningMove.date, warningMove.time, warningMove.timeTbd, true, warningMove.undoable)
           }
         />
       )}
-    </>
+
+      {eventConfirm && (
+        <ConfirmDialog
+          title={eventConfirm.title}
+          body={eventConfirm.body}
+          confirmLabel="Save anyway"
+          pending={pending}
+          onCancel={() => setEventConfirm(null)}
+          onConfirm={eventConfirm.run}
+        />
+      )}
+
+      {peekTarget && (
+        <QuickView
+          target={peekTarget}
+          timeLabel={peekTarget.kind === "job" ? `${shortMonthDay(jobDate(peekTarget.job))}, ${jobTimeRange(peekTarget.job)}` : `${shortMonthDay(bangkokDateInputValue(new Date(peekTarget.event.start)))}, ${eventTimeRange(peekTarget.event)}`}
+          statusLabel={peekTarget.kind === "job" ? CASE_STATUS_LABELS[peekTarget.job.status].en : "Manual appointment"}
+          conflict={conflicts.keys.has(peekTarget.kind === "job" ? jobKey(peekTarget.job.caseId) : eventKey(peekTarget.event.id))}
+          staffChoices={staffChoices}
+          pending={pending}
+          onPointerEnter={clearPeekTimer}
+          onPointerLeave={() => hidePeek()}
+          onOpen={() => {
+            setPeek(null);
+            if (peekTarget.kind === "job") setSelectedId(peekTarget.job.caseId);
+            else setEventEditor({ mode: "edit", id: peekTarget.event.id });
+          }}
+          onReassign={(staffId) => {
+            setPeek(null);
+            if (peekTarget.kind === "job") assignStaff(peekTarget.job.caseId, staffId);
+            else reassignEvent(peekTarget.event.id, staffId);
+          }}
+          onDone={
+            peekTarget.kind === "job" && peekTarget.job.status !== "completed" && canTransitionCaseStatus(peekTarget.job.status, "completed")
+              ? () => {
+                  setPeek(null);
+                  markStatus(peekTarget.job.caseId, "completed");
+                }
+              : null
+          }
+        />
+      )}
+
+      {toast && <UndoToast toast={toast} onClose={closeToast} />}
+    </div>
+    </ConflictContext.Provider>
+    </StaffColorContext.Provider>
+    </ServiceColorContext.Provider>
   );
 }
 
@@ -2161,6 +2502,11 @@ function SidebarBody(props: {
   freelancers: StaffOption[];
   staffCounts: Map<string, number>;
   filters: CalendarFilters;
+  selectedStaff: string[];
+  staffColors: ReadonlyMap<string, string>;
+  conflictStaff: ReadonlySet<string>;
+  hideWeekends: boolean;
+  onHideWeekends: (hide: boolean) => void;
   summary: Summary;
   unscheduled: CalendarJobRecord[];
   mine: boolean;
@@ -2171,7 +2517,7 @@ function SidebarBody(props: {
   pending: boolean;
   onMiniMonth: (month: string) => void;
   onPickDate: (date: string) => void;
-  onStaff: (staffId: string) => void;
+  onStaff: (staffId: string, additive: boolean) => void;
   onProvince: (name: string) => void;
   onStatus: (status: string) => void;
   onOpenJob: (id: string) => void;
@@ -2190,12 +2536,22 @@ function SidebarBody(props: {
         onNext={() => props.onMiniMonth(shiftAnchor(props.miniMonth, "month", 1))}
         onPick={props.onPickDate}
       />
+      <label className="flex h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-900">
+        <span>Hide weekends</span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="h-4 w-4 accent-siam-blue"
+          checked={props.hideWeekends}
+          onChange={(event) => props.onHideWeekends(event.target.checked)}
+        />
+      </label>
       <div className="space-y-1">
         <button
           type="button"
-          aria-pressed={!props.filters.staffId && props.filters.status === "all"}
-          className={`flex h-10 w-full items-center rounded-lg px-2 text-left text-sm ${!props.filters.staffId ? "bg-gray-100 font-semibold dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-900"}`}
-          onClick={() => props.onStaff("")}
+          aria-pressed={!props.selectedStaff.length && props.filters.status === "all"}
+          className={`flex h-10 w-full items-center rounded-lg px-2 text-left text-sm ${!props.selectedStaff.length ? "bg-gray-100 font-semibold dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-900"}`}
+          onClick={() => props.onStaff("", false)}
         >
           All jobs
         </button>
@@ -2204,7 +2560,7 @@ function SidebarBody(props: {
             type="button"
             aria-pressed={props.filters.staffId === props.currentUserId}
             className={`flex h-10 w-full items-center rounded-lg px-2 text-left text-sm ${props.filters.staffId === props.currentUserId ? "bg-gray-100 font-semibold dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-900"}`}
-            onClick={() => props.onStaff(props.currentUserId!)}
+            onClick={() => props.onStaff(props.currentUserId!, false)}
           >
             My jobs
             {props.staffCounts.get(props.currentUserId) ? (
@@ -2214,17 +2570,24 @@ function SidebarBody(props: {
         )}
       </div>
       <div>
-        <h2 className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Staff</h2>
+        <div className="flex items-center justify-between px-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Staff</h2>
+          {/* Moved here from the toolbar so the toolbar keeps to one row. */}
+          <Link href="/staff-calendar" className="text-xs font-medium text-siam-blue hover:underline">
+            Staff calendar
+          </Link>
+        </div>
+        <p className="hidden px-2 text-[11px] text-gray-600 lg:block">Shift-click to pick several.</p>
         <ul className="mt-1">
           <li>
-              <button type="button" className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${props.filters.staffId === "tbd" ? "bg-gray-100 font-semibold dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-900"}`} aria-pressed={props.filters.staffId === "tbd"} onClick={() => props.onStaff(props.filters.staffId === "tbd" ? "" : "tbd")}>
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gray-200 text-[10px] font-semibold dark:bg-gray-700">?</span>
+              <button type="button" className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${props.selectedStaff.includes("tbd") ? "bg-gray-100 font-semibold dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-900"}`} aria-pressed={props.selectedStaff.includes("tbd")} onClick={(event) => props.onStaff(props.selectedStaff.length === 1 && props.selectedStaff[0] === "tbd" && !event.shiftKey ? "" : "tbd", event.shiftKey)}>
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-white" style={{ backgroundColor: UNASSIGNED_ACCENT }}>?</span>
               <span className="flex-1">TBD</span>
               {(props.staffCounts.get("tbd") ?? 0) > 0 && <span className="text-xs text-gray-500">{props.staffCounts.get("tbd")}</span>}
             </button>
           </li>
           {props.staff.map((person) => (
-            <PersonFilter key={person.id} person={person} active={props.filters.staffId === person.id} count={props.staffCounts.get(person.id) ?? 0} onStaff={props.onStaff} />
+            <PersonFilter key={person.id} person={person} active={props.selectedStaff.includes(person.id)} only={props.selectedStaff.length === 1} color={props.staffColors.get(person.id)} conflict={props.conflictStaff.has(person.id)} count={props.staffCounts.get(person.id) ?? 0} onStaff={props.onStaff} />
           ))}
         </ul>
       </div>
@@ -2233,7 +2596,7 @@ function SidebarBody(props: {
           <h2 className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Freelancers</h2>
           <ul className="mt-1 max-h-48 overflow-auto">
             {props.freelancers.map((person) => (
-              <PersonFilter key={person.id} person={person} active={props.filters.staffId === person.id} count={props.staffCounts.get(person.id) ?? 0} onStaff={props.onStaff} />
+              <PersonFilter key={person.id} person={person} active={props.selectedStaff.includes(person.id)} only={props.selectedStaff.length === 1} color={props.staffColors.get(person.id)} conflict={props.conflictStaff.has(person.id)} count={props.staffCounts.get(person.id) ?? 0} onStaff={props.onStaff} />
             ))}
           </ul>
         </div>
@@ -2325,60 +2688,193 @@ function SidebarBody(props: {
   );
 }
 
-function AllDayChip({ job }: { job: CalendarJobRecord }) {
-  const cancelled = job.status === "cancelled";
+type CardLines = 1 | 2 | 3 | 4;
+type CardBorder = "solid" | "dashed" | "dotted";
+
+/**
+ * One layout for every card on the calendar:
+ *   line 1  time range + client name (bold)
+ *   line 2  service
+ *   line 3  staff initial + province tag
+ * Lines drop from the bottom as `lines` shrinks. Tall cards (`lines` 4) put the
+ * time on its own line and let the name wrap to two lines, so narrow columns
+ * cut off less text. Colour = service; border =
+ * kind (solid job, dashed manual appointment, dotted time TBD); corner badge =
+ * status. All text is CARD_TEXT / CARD_SUBTEXT on the tint (WCAG AA).
+ */
+function CardShell({
+  swatch,
+  border,
+  lines,
+  compact,
+  time,
+  name,
+  subtitle,
+  staffName,
+  province,
+  badge,
+  statusLabel,
+  struck = false,
+  title,
+  staffColor,
+  conflict = false,
+}: {
+  swatch: Swatch;
+  border: CardBorder;
+  lines: CardLines;
+  compact: boolean;
+  time: string;
+  name: string;
+  subtitle: string;
+  staffName: string | null;
+  province: string | null;
+  badge: string | null;
+  statusLabel: string | null;
+  struck?: boolean;
+  title: string;
+  staffColor?: string;
+  conflict?: boolean;
+}) {
+  const initial = staffInitial(staffName);
   return (
     <span
-      className={`block truncate rounded border px-1 py-0.5 text-left text-[11px] ${cancelled ? "line-through opacity-60" : ""}`}
-      style={provinceChipStyle(job.province)}
+      className={`relative block h-full overflow-hidden rounded-md text-left ${conflict ? "ring-2 ring-inset ring-red-600" : ""} ${compact ? "px-1.5 py-0.5 text-xs leading-4" : "px-2 py-1 text-sm leading-5"}`}
+      style={{
+        backgroundColor: swatch.tint,
+        color: CARD_TEXT,
+        borderColor: swatch.accent,
+        borderStyle: border,
+        borderLeftStyle: "solid",
+        borderWidth: border === "solid" ? "1px 1px 1px 4px" : "2px 2px 2px 4px",
+      }}
+      title={title}
     >
-      <span className="font-bold">{job.province ?? "Province needed"}</span>
-      {" · "}
-      {job.start ? clockLabel(job.start, job.allDay) : "TBD"} {job.customerName}
+      {badge && (
+        <span className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-black/[.12] px-0.5 text-[10px] font-bold leading-none" aria-hidden>
+          {badge}
+        </span>
+      )}
+      {statusLabel && <span className="sr-only">{statusLabel}</span>}
+      {conflict && <span className="sr-only">Double-booked</span>}
+      {lines >= 4 ? (
+        <>
+          <span className={`line-clamp-2 font-medium ${badge ? "pr-4" : ""}`}>{time}</span>
+          <span className={`line-clamp-2 break-words font-bold ${struck ? "line-through" : ""}`}>{name}</span>
+        </>
+      ) : (
+        <span className={`block truncate ${badge ? "pr-4" : ""} ${struck ? "line-through" : ""}`}>
+          <span className="font-medium">{time}</span> <span className="font-bold">{name}</span>
+        </span>
+      )}
+      {lines >= 2 && (
+        <span className="block truncate" style={{ color: CARD_SUBTEXT }}>
+          {subtitle}
+        </span>
+      )}
+      {lines >= 3 && (
+        <span className="mt-0.5 flex min-w-0 items-center gap-1">
+          <span
+            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold leading-none text-white"
+            style={{ backgroundColor: initial ? staffColor ?? "#334155" : UNASSIGNED_ACCENT }}
+            title={initial ? staffName ?? undefined : "Unassigned"}
+          >
+            {initial ?? "?"}
+          </span>
+          {province && (
+            <span className="min-w-0 truncate rounded bg-white/80 px-1 text-[11px] leading-4 text-gray-800 ring-1 ring-black/10">
+              {province}
+            </span>
+          )}
+        </span>
+      )}
     </span>
+  );
+}
+
+function AllDayChip({ job }: { job: CalendarJobRecord }) {
+  const swatch = useJobSwatch(job);
+  const extras = useCardExtras(jobKey(job.caseId), job.staffId);
+  return (
+    <CardShell
+      {...extras}
+      swatch={swatch}
+      border={job.allDay || !job.start ? "dotted" : "solid"}
+      lines={1}
+      compact
+      time={job.start ? clockLabel(job.start, job.allDay) : "TBD"}
+      name={job.customerName}
+      subtitle={job.serviceName}
+      staffName={job.staffName}
+      province={job.province ?? "Province needed"}
+      badge={null}
+      statusLabel={calendarStatusMarker(job.status, job.allDay).label}
+      struck={job.status === "cancelled"}
+      title={eventLabel(job)}
+    />
   );
 }
 
 function ManualEventChip({ event }: { event: ManualCalendarEvent }) {
+  const swatch = useEventSwatch(event);
+  const extras = useCardExtras(eventKey(event.id), event.staffId);
   return (
-    <span
-      className="block truncate rounded border px-1 py-0.5 text-left text-[11px]"
-      style={eventChipStyle(event)}
-    >
-      {event.province ? <span className="font-bold">{event.province} · </span> : null}
-      {clockLabel(event.start, event.allDay)} {event.title}
-      {event.serviceName ? <span className="opacity-80"> · {event.serviceName}</span> : null}
-    </span>
+    <CardShell
+      {...extras}
+      swatch={swatch}
+      border="dashed"
+      lines={1}
+      compact
+      time={eventTimeRange(event)}
+      name={event.title}
+      subtitle={eventSubtitle(event)}
+      staffName={event.staffName}
+      province={event.province}
+      badge={null}
+      statusLabel={null}
+      title={eventAria(event)}
+    />
   );
 }
 
-function ManualEventCard({ event, dense = false }: { event: ManualCalendarEvent; dense?: boolean }) {
+function ManualEventCard({ event, lines = 3, compact = false }: { event: ManualCalendarEvent; lines?: CardLines; compact?: boolean }) {
+  const swatch = useEventSwatch(event);
+  const extras = useCardExtras(eventKey(event.id), event.staffId);
   return (
-    <span
-      className={`block h-full overflow-hidden rounded-md border border-dashed text-left ${dense ? "px-1.5 py-0.5 text-[11px] leading-tight" : "px-2 py-1.5 text-sm leading-snug"}`}
-      style={eventChipStyle(event)}
-    >
-      {event.province ? <span className="block truncate font-bold">{event.province}</span> : null}
-      <span className="block truncate font-semibold">
-        {clockLabel(event.start, event.allDay)} {event.title}
-      </span>
-      {event.serviceName ? <span className="block truncate opacity-80">{event.serviceName}</span> : null}
-      {event.location ? <span className="block truncate opacity-80">{event.location}</span> : null}
-      <span className="block truncate opacity-80">{event.staffName ?? "Event"}</span>
-    </span>
+    <CardShell
+      {...extras}
+      swatch={swatch}
+      border="dashed"
+      lines={lines}
+      compact={compact}
+      time={eventTimeRange(event)}
+      name={event.title}
+      subtitle={eventSubtitle(event)}
+      staffName={event.staffName}
+      province={event.province}
+      badge={null}
+      statusLabel="Manual appointment"
+      title={eventAria(event)}
+    />
   );
 }
 
 function PersonFilter({
   person,
   active,
+  only,
+  color,
+  conflict,
   count = 0,
   onStaff,
 }: {
   person: StaffOption;
   active: boolean;
+  /** This person is the only one selected, so a plain click clears the filter. */
+  only: boolean;
+  color?: string;
+  conflict: boolean;
   count?: number;
-  onStaff: (staffId: string) => void;
+  onStaff: (staffId: string, additive: boolean) => void;
 }) {
   const overloaded = count >= 6;
   return (
@@ -2387,10 +2883,21 @@ function PersonFilter({
         type="button"
         className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${active ? "bg-gray-100 font-semibold dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-900"}`}
         aria-pressed={active}
-        onClick={() => onStaff(active ? "" : person.id)}
+        onClick={(event) => onStaff(active && only && !event.shiftKey ? "" : person.id, event.shiftKey)}
       >
-        <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold ${overloaded ? "bg-amber-200 text-amber-950" : "bg-gray-200 dark:bg-gray-700"}`}>{staffLabel(person).slice(0, 1)}</span>
+        {/* Same colour as this person's initial badge on cards. */}
+        <span
+          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white ${overloaded ? "ring-2 ring-amber-400" : ""}`}
+          style={{ backgroundColor: color ?? "#334155" }}
+        >
+          {staffLabel(person).slice(0, 1)}
+        </span>
         <span className="min-w-0 flex-1 truncate">{staffLabel(person)}</span>
+        {conflict && (
+          <span className="shrink-0 rounded bg-red-600 px-1 text-[10px] font-bold text-white" title="Double-booked in the loaded dates">
+            Double-booked
+          </span>
+        )}
         {count > 0 && (
           <span className={`text-xs tabular-nums ${overloaded ? "font-semibold text-amber-700" : "text-gray-500"}`} aria-label={`${count} appointments`}>
             {count}
@@ -2443,7 +2950,7 @@ function EventDialog({
   const creating = editor.mode === "create";
   const startDate = creating ? editor.date : event ? bangkokDateInputValue(new Date(event.start)) : "";
   const startTime = creating ? editor.time : event && !event.allDay ? bangkokTimeInputValue(new Date(event.start)) : "09:00";
-  const createdEnd = creating ? hourAfter(editor.time) : null;
+  const createdEnd = creating ? (editor.endTime ? { time: editor.endTime, dateShift: false } : hourAfter(editor.time)) : null;
   const [title, setTitle] = useState(event?.title ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
   const [allDay, setAllDay] = useState(event?.allDay ?? false);
@@ -2679,59 +3186,44 @@ function hourAfter(time: string) {
 
 const EventCard = memo(function EventCard({
   job,
-  dense = false,
-  size = "medium",
+  lines = 3,
+  compact = false,
 }: {
   job: CalendarJobRecord;
-  dense?: boolean;
-  size?: "large" | "medium" | "small";
+  lines?: CardLines;
+  compact?: boolean;
 }) {
-  const style = provinceStyle(job.province);
-  const place = job.province ?? "Province needed";
-  const cancelled = job.status === "cancelled";
+  const swatch = useJobSwatch(job);
+  const extras = useCardExtras(jobKey(job.caseId), job.staffId);
   const marker = calendarStatusMarker(job.status, job.allDay);
-  const chip = provinceChipStyle(job.province);
-  const tier = dense ? (size === "large" ? "medium" : size === "medium" ? "small" : "small") : size;
+  const timeTbd = job.allDay || !job.start;
   return (
-    <span
-      className={`relative block h-full overflow-hidden rounded-md border text-left ${cancelled ? "line-through opacity-60" : ""} ${job.status === "completed" ? "opacity-80" : ""} ${tier === "small" ? "px-1 py-0.5 text-[10px] leading-tight" : tier === "medium" ? "px-1.5 py-0.5 text-[11px] leading-tight" : "px-2 py-1.5 text-sm leading-snug"}`}
-      style={{ ...chip, borderStyle: marker.borderStyle }}
+    <CardShell
+      {...extras}
+      swatch={swatch}
+      border={timeTbd ? "dotted" : "solid"}
+      lines={lines}
+      compact={compact}
+      time={jobTimeRange(job)}
+      name={job.customerName}
+      subtitle={job.serviceName}
+      staffName={job.staffName}
+      province={job.province ?? "Province needed"}
+      badge={timeTbd ? null : marker.badge}
+      statusLabel={marker.label}
+      struck={job.status === "cancelled"}
       title={eventLabel(job)}
-    >
-      {marker.badge && (
-        <span className="absolute right-0.5 top-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded bg-black/15 px-0.5 text-[9px] font-bold" aria-hidden>
-          {marker.badge}
-        </span>
-      )}
-      <span className="sr-only">{marker.label}</span>
-      <span className="block truncate font-bold">{place}</span>
-      {tier !== "small" && (
-        <span className="block truncate font-semibold">
-          {job.start ? clockLabel(job.start, job.allDay) : "TBD"} {job.customerName}
-        </span>
-      )}
-      {tier === "small" && (
-        <span className="block truncate font-semibold">{job.customerName}</span>
-      )}
-      {tier === "large" && (
-        <span className="flex items-center gap-1 truncate">
-          <span className="truncate opacity-80">{job.serviceName}</span>
-          <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white" style={{ backgroundColor: style.accent }} title={job.staffName}>
-            {job.staffName === "TBD" ? "?" : job.staffName.slice(0, 1)}
-          </span>
-        </span>
-      )}
-      {tier === "medium" && (
-        <span className="flex items-center gap-1 truncate">
-          <span className="truncate opacity-80">{job.serviceName}</span>
-          <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white" style={{ backgroundColor: style.accent }} title={job.staffName}>
-            {job.staffName === "TBD" ? "?" : job.staffName.slice(0, 1)}
-          </span>
-        </span>
-      )}
-    </span>
+    />
   );
 });
+
+/** How many card lines fit in a timed card of `height` px (compact text, 16px lines). */
+function linesForHeight(height: number): CardLines {
+  if (height >= 90) return 4;
+  if (height >= 54) return 3;
+  if (height >= 38) return 2;
+  return 1;
+}
 
 function MonthGrid({
   dates,
@@ -2831,7 +3323,7 @@ function MonthGrid({
                       onOpenJob(job.caseId);
                     }}
                   >
-                    <EventCard job={job} dense />
+                    <EventCard job={job} lines={1} compact />
                   </button>
                 ))}
                 {shownEvents.map((item) => (
@@ -2855,7 +3347,7 @@ function MonthGrid({
                       onOpenEvent(item.id);
                     }}
                   >
-                    <ManualEventCard event={item} dense />
+                    <ManualEventCard event={item} lines={1} compact />
                   </button>
                 ))}
                 {hidden > 0 && (
@@ -2902,6 +3394,9 @@ function TimeGrid({
   onDrop,
   onAddAppointment,
   dragged,
+  onPeek,
+  onPeekEnd,
+  onResize,
 }: {
   days: string[];
   jobsByDate: Map<string, CalendarJobRecord[]>;
@@ -2912,10 +3407,58 @@ function TimeGrid({
   onOpenEvent: (id: string) => void;
   onOverflow: (date: string, items: DraftBlock[]) => void;
   onDrop: (payload: DragPayload, date: string, time: DropTime) => void;
-  onAddAppointment: (date: string, time: string) => void;
+  onAddAppointment: (date: string, time: string, endTime?: string) => void;
   dragged: { current: boolean };
+  onPeek: (kind: "job" | "event", id: string, element: HTMLElement, immediate: boolean) => void;
+  onPeekEnd: (immediate?: boolean) => void;
+  onResize: (id: string, date: string, endMinutes: number) => void;
 }) {
   const showNow = days.includes(today) && nowMinutes >= CALENDAR_START_HOUR * 60 && nowMinutes <= (CALENDAR_END_HOUR + 1) * 60;
+  // Width of one day column, so overlapping cards only go side by side while
+  // each stays readable (see gridLayout.ts).
+  const columnRef = useRef<HTMLDivElement | null>(null);
+  const [columnWidth, setColumnWidth] = useState(160);
+  useEffect(() => {
+    const node = columnRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (width) setColumnWidth(Math.round(width));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [days.length]);
+  // Pointer → time on a 15-minute grid. `grab` is how far below a card's top
+  // the pointer picked it up, so a dropped card lands where it was drawn.
+  const body = useRef<HTMLDivElement | null>(null);
+  const grab = useRef(0);
+  // "round" for a card edge (nearest quarter); "floor" for the quarter the pointer is in.
+  const minuteAt = useCallback((clientY: number, offset = 0, mode: "round" | "floor" = "round") => {
+    const top = body.current?.getBoundingClientRect().top ?? 0;
+    const raw = CALENDAR_START_HOUR * 60 + ((clientY - offset - top) / HOUR_PX) * 60;
+    const snapped = Math[mode](raw / SNAP_MINUTES) * SNAP_MINUTES;
+    return Math.min(Math.max(snapped, CALENDAR_START_HOUR * 60), (CALENDAR_END_HOUR + 1) * 60 - SNAP_MINUTES);
+  }, []);
+  // Click-drag on empty time to pick a range for a new appointment.
+  const [selecting, setSelecting] = useState<{ date: string; from: number; to: number } | null>(null);
+  const selectionHandled = useRef(false);
+  // Dragging the bottom edge of a manual appointment.
+  const [resizing, setResizing] = useState<{ id: string; date: string; start: number; end: number } | null>(null);
+  const slotDrop = (date: string) => ({
+    onDragOver: (event: ReactDragEvent) => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+    },
+    onDrop: (event: ReactDragEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const payload = readDrag(event.dataTransfer);
+      if (payload) onDrop(payload, date, minutesToClock(minuteAt(event.clientY, grab.current)));
+      grab.current = 0;
+    },
+  });
+  const nowTop = ((nowMinutes - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX;
+  const nowLabel = compactClock(nowMinutes);
   return (
     <div data-time-grid className={days.length > 3 ? "min-w-[56rem]" : "min-w-[20rem]"}>
       <div className="sticky top-0 z-10 grid border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))` }}>
@@ -2933,9 +3476,9 @@ function TimeGrid({
         })}
       </div>
       <div className="grid border-b border-gray-200 dark:border-gray-800" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))` }}>
-        <div className="px-1 py-1 text-[10px] uppercase text-gray-400">All day</div>
+        <div className="px-1 py-1.5 text-[10px] font-medium uppercase leading-3 text-gray-600 dark:text-gray-400">All day</div>
         {days.map((date) => (
-          <div key={date} className="max-h-24 space-y-0.5 overflow-y-auto border-l border-gray-200 p-0.5 dark:border-gray-800" {...dropHandlers(date, null, onDrop)}>
+          <div key={date} className="min-h-[1.75rem] space-y-0.5 border-l border-gray-200 p-0.5 dark:border-gray-800" {...dropHandlers(date, null, onDrop)}>
             {jobsOnDateFromIndex(jobsByDate, date)
               .filter((job) => job.allDay || (job.start != null && (bangkokHour(job.start) < CALENDAR_START_HOUR || bangkokHour(job.start) > CALENDAR_END_HOUR)))
               .map((job) => (
@@ -2987,54 +3530,122 @@ function TimeGrid({
           </div>
         ))}
       </div>
-      <div className="relative">
-        {HOURS.map((hour) => (
+      <div ref={body} className="relative">
+        {HOURS.map((hour, index) => (
           <div key={hour} className="grid border-b border-gray-100 dark:border-gray-800" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))`, height: HOUR_PX }}>
-            <div className="-mt-2 pr-2 text-right text-[11px] text-gray-500">{hourLabel(hour)}</div>
+            {/* The first label sits inside its row so it never runs into the ALL DAY row; a label the Now label would cover is hidden. */}
+            <div
+              className={`pr-2 text-right text-[11px] text-gray-600 dark:text-gray-400 ${index === 0 ? "pt-0.5" : "-mt-2"} ${showNow && Math.abs(nowMinutes - hour * 60) < 15 ? "invisible" : ""}`}
+            >
+              {hourLabel(hour)}
+            </div>
             {days.map((date) => (
               <button
                 key={`${date}-${hour}`}
                 type="button"
                 aria-label={`Add appointment on ${dayHeading(date)} at ${hourLabel(hour)}`}
+                data-inset-focus
                 className={`border-l border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900 ${date === today ? "bg-sky-50/40 dark:bg-sky-950/20" : ""}`}
-                {...dropHandlers(date, timeValue(hour), onDrop)}
-                onClick={() => onAddAppointment(date, timeValue(hour))}
+                {...slotDrop(date)}
+                onPointerDown={(event) => {
+                  if (event.button !== 0 || event.pointerType !== "mouse") return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  const at = minuteAt(event.clientY, 0, "floor");
+                  setSelecting({ date, from: at, to: at });
+                }}
+                onPointerMove={(event) => {
+                  if (!selecting || selecting.date !== date) return;
+                  const to = minuteAt(event.clientY, 0, "floor");
+                  if (to !== selecting.to) setSelecting({ ...selecting, to });
+                }}
+                onPointerUp={() => {
+                  if (!selecting) return;
+                  const start = Math.min(selecting.from, selecting.to);
+                  const end = Math.max(selecting.from, selecting.to) + SNAP_MINUTES;
+                  setSelecting(null);
+                  selectionHandled.current = true;
+                  // A plain click opens an hour from the clicked quarter; a drag uses the dragged range.
+                  onAddAppointment(date, minutesToClock(start), end - start > SNAP_MINUTES ? minutesToClock(end) : undefined);
+                }}
+                onPointerCancel={() => setSelecting(null)}
+                onClick={() => {
+                  if (selectionHandled.current) {
+                    selectionHandled.current = false;
+                    return;
+                  }
+                  onAddAppointment(date, timeValue(hour));
+                }}
               />
             ))}
           </div>
         ))}
-        <div className="pointer-events-none absolute inset-0 grid" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))` }}>
+        {showNow && (
+          // Drawn under the cards (z-[1] vs z-[2]) so it never crosses card text; its time label lives in the gutter.
+          <div className="pointer-events-none absolute inset-x-0 z-[1]" style={{ top: nowTop }} aria-hidden>
+            <span className="absolute left-0 flex w-14 -translate-y-1/2 justify-end pr-1">
+              <span className="rounded bg-red-600 px-1 text-[10px] font-semibold leading-4 text-white">{nowLabel}</span>
+            </span>
+            <span className="absolute right-0 border-t-2 border-red-600" style={{ left: "3.5rem", top: -1 }} />
+          </div>
+        )}
+        <div className="pointer-events-none absolute inset-0 z-[2] grid" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0,1fr))` }}>
           <div />
-          {days.map((date) => {
-            const layout = placeColumn(jobsOnDateFromIndex(jobsByDate, date), events, date);
+          {days.map((date, dayIndex) => {
+            const layout = placeColumn(jobsOnDateFromIndex(jobsByDate, date), events, date, columnWidth);
             return (
-            <div key={date} className="relative">
+            <div key={date} ref={dayIndex === 0 ? columnRef : undefined} className="relative">
+              {selecting?.date === date && (
+                <div
+                  className="absolute inset-x-0.5 rounded-md border-2 border-dashed border-siam-blue bg-sky-100/70 px-1 text-[11px] font-semibold text-gray-900"
+                  style={{
+                    top: ((Math.min(selecting.from, selecting.to) - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX,
+                    height: ((Math.abs(selecting.to - selecting.from) + SNAP_MINUTES) / 60) * HOUR_PX,
+                  }}
+                  aria-hidden
+                >
+                  {compactClock(Math.min(selecting.from, selecting.to))}–{compactClock(Math.max(selecting.from, selecting.to) + SNAP_MINUTES)}
+                </div>
+              )}
               {layout.placed.map((item) => {
-                const height = Math.max(((item.end - item.start) / 60) * HOUR_PX - 6, 28);
-                const cardSize = height >= 70 ? "large" : height >= 44 ? "medium" : "small";
+                const live = resizing && item.kind === "event" && resizing.id === item.event.id && resizing.date === date ? resizing.end : item.end;
+                const height = Math.max(((live - item.start) / 60) * HOUR_PX - 3, 22);
+                const kind = item.kind;
+                const id = item.kind === "job" ? item.job.caseId : item.event.id;
+                const resizable = item.kind === "event" && !item.event.allDay && bangkokDateKey(item.event.end) === date;
+                const lines = linesForHeight(height);
+                const area = item.stub ? `(100% - ${OVERFLOW_STUB_PX + 2}px)` : "100%";
                 return (
                 <button
                   key={`${item.kind}-${item.id}`}
                   type="button"
                   draggable
                   data-event
+                  data-inset-focus
                   aria-label={item.kind === "job" ? eventLabel(item.job) : eventAria(item.event)}
-                  className="pointer-events-auto absolute cursor-grab overflow-hidden active:cursor-grabbing"
+                  className="pointer-events-auto absolute cursor-grab overflow-hidden rounded-md active:cursor-grabbing"
                   style={{
-                    top: ((item.start - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX + 2,
+                    top: ((item.start - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX + 1,
                     height,
-                    left: `calc(${(item.lane / item.lanes) * 100}% + 2px)`,
-                    width: `calc(${100 / item.lanes}% - 4px)`,
-                    minWidth: item.lanes > 1 ? "4.5rem" : undefined,
+                    left: `calc(${area} * ${item.lane / item.lanes} + 2px)`,
+                    width: `calc(${area} / ${item.lanes} - 3px)`,
                   }}
+                  onPointerEnter={(event) => {
+                    if (!resizing && !selecting) onPeek(kind, id, event.currentTarget, false);
+                  }}
+                  onPointerLeave={() => onPeekEnd()}
+                  onFocus={(event) => onPeek(kind, id, event.currentTarget, true)}
+                  onBlur={() => onPeekEnd()}
                   onDragStart={(event) => {
                     dragged.current = true;
+                    onPeekEnd(true);
+                    grab.current = event.clientY - event.currentTarget.getBoundingClientRect().top;
                     writeDrag(event.dataTransfer, item.kind === "job" ? { kind: "job", id: item.job.caseId } : { kind: "event", id: item.event.id });
                     event.currentTarget.closest("[data-time-grid]")?.querySelectorAll<HTMLElement>("[data-event]").forEach((el) => {
                       if (el !== event.currentTarget) el.classList.add("pointer-events-none");
                     });
                   }}
                   onDragEnd={(event) => {
+                    grab.current = 0;
                     event.currentTarget.closest("[data-time-grid]")?.querySelectorAll("[data-event]").forEach((el) => {
                       el.classList.remove("pointer-events-none");
                     });
@@ -3048,7 +3659,42 @@ function TimeGrid({
                     else onOpenEvent(item.event.id);
                   }}
                 >
-                  {item.kind === "job" ? <EventCard job={item.job} dense size={cardSize} /> : <ManualEventCard event={item.event} dense />}
+                  {item.kind === "job" ? <EventCard job={item.job} lines={lines} compact /> : <ManualEventCard event={item.event} lines={lines} compact />}
+                  {resizable && (
+                    // Bottom edge: drag to change the end time (manual appointments only; jobs have no duration).
+                    // Keyboard users change the end time in the appointment dialog.
+                    <span
+                      aria-hidden
+                      className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize hover:bg-black/10"
+                      onMouseDown={(event) => {
+                        // Stops the card's own drag-and-drop from starting.
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      onPointerDown={(event) => {
+                        if (event.button !== 0) return;
+                        event.stopPropagation();
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        onPeekEnd(true);
+                        setResizing({ id, date, start: item.start, end: item.end });
+                      }}
+                      onPointerMove={(event) => {
+                        if (!resizing || resizing.id !== id) return;
+                        const end = Math.max(minuteAt(event.clientY), resizing.start + SNAP_MINUTES);
+                        if (end !== resizing.end) setResizing({ ...resizing, end });
+                      }}
+                      onPointerUp={(event) => {
+                        event.stopPropagation();
+                        if (!resizing || resizing.id !== id) return;
+                        const end = resizing.end;
+                        setResizing(null);
+                        // Swallow the click that follows so the card does not open.
+                        dragged.current = true;
+                        if (end !== item.end) onResize(id, date, end);
+                      }}
+                      onPointerCancel={() => setResizing(null)}
+                    />
+                  )}
                 </button>
                 );
               })}
@@ -3057,29 +3703,25 @@ function TimeGrid({
                   key={`overflow-${date}-${index}`}
                   type="button"
                   data-event
-                  className="pointer-events-auto absolute z-[1] rounded-md border border-dashed border-gray-400 bg-white/95 px-1 text-[10px] font-semibold text-gray-800 shadow-sm dark:border-gray-500 dark:bg-gray-900/95 dark:text-gray-100"
+                  className="pointer-events-auto absolute flex flex-col items-center justify-start rounded-md border border-gray-400 bg-white px-0.5 pt-0.5 text-xs font-bold leading-4 text-gray-900 shadow-sm hover:bg-gray-50"
                   style={{
-                    top: ((group.start - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX + 2,
-                    height: Math.max(((group.end - group.start) / 60) * HOUR_PX - 6, 28),
-                    left: `calc(${((MAX_VISIBLE_LANES - 1) / MAX_VISIBLE_LANES) * 100}% + 2px)`,
-                    width: `calc(${100 / MAX_VISIBLE_LANES}% - 4px)`,
-                    minWidth: "3.25rem",
+                    top: ((group.start - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX + 1,
+                    height: Math.max(((group.end - group.start) / 60) * HOUR_PX - 3, 22),
+                    left: `calc(100% - ${OVERFLOW_STUB_PX}px)`,
+                    width: OVERFLOW_STUB_PX - 2,
                   }}
                   aria-label={`${group.items.length} more overlapping appointments`}
+                  title={`${group.items.length} more`}
                   onClick={() => onOverflow(date, group.items)}
                 >
-                  +{group.items.length} more
+                  +{group.items.length}
+                  <span className="text-[10px] font-medium text-gray-700">more</span>
                 </button>
               ))}
             </div>
             );
           })}
         </div>
-        {showNow && (
-          <div className="pointer-events-none absolute right-0 z-[2] border-t-2 border-red-500" style={{ left: "3.5rem", top: ((nowMinutes - CALENDAR_START_HOUR * 60) / 60) * HOUR_PX }} aria-hidden>
-            <span className="absolute -top-2.5 left-0 rounded bg-red-500 px-1 text-[10px] font-semibold text-white">Now</span>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -3516,6 +4158,27 @@ function JobPopover({
           </select>
         </label>
       </div>
+    </div>
+  );
+}
+
+/** Placeholder while the next dates load (navigation is a server round trip). */
+function CalendarSkeleton() {
+  return (
+    <div className="animate-pulse p-3" aria-hidden>
+      <div className="mb-3 grid grid-cols-7 gap-2">
+        {Array.from({ length: 7 }, (_, index) => (
+          <div key={index} className="h-10 rounded-md bg-gray-100" />
+        ))}
+      </div>
+      {Array.from({ length: 6 }, (_, row) => (
+        <div key={row} className="mb-2 grid grid-cols-7 gap-2">
+          {Array.from({ length: 7 }, (_, col) => (
+            <div key={col} className={`h-14 rounded-md ${(row + col) % 3 === 0 ? "bg-gray-200" : "bg-gray-50"}`} />
+          ))}
+        </div>
+      ))}
+      <span className="sr-only">Loading calendar…</span>
     </div>
   );
 }
