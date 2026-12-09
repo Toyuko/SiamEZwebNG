@@ -164,20 +164,55 @@ export function AdminChrome({
           {children}
         </main>
 
-        {pathname.startsWith("/admin/assistant") ? null : (
-          <Link
-            href="/admin/assistant"
-            prefetch
-            className={cn(
-              "fixed bottom-4 right-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-siam-blue px-4 text-sm font-semibold text-white shadow-card print:hidden",
-              "transition-transform duration-premium hover:scale-[1.02]"
-            )}
-          >
-            <Sparkles className="h-4 w-4 text-siam-yellow" />
-            AI Assistant
-          </Link>
-        )}
+        {pathname.startsWith("/admin/assistant") ? null : <AssistantButton />}
       </div>
     </div>
+  );
+}
+
+/**
+ * Floating shortcut to the AI Assistant. Icon-only (44px) so it covers as little as possible,
+ * and it slides away while the page scrolls down so it never sits on top of row actions
+ * (e.g. Work Center "…" buttons). It comes back on scroll up or at the end of the page,
+ * where `<main>` has bottom padding reserved for it.
+ */
+function AssistantButton() {
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let frame = 0;
+    function onScroll() {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 48;
+        if (Math.abs(y - lastY) > 4) setHidden(y > lastY && y > 120 && !atEnd);
+        if (atEnd) setHidden(false);
+        lastY = y;
+      });
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return (
+    <Link
+      href="/admin/assistant"
+      prefetch
+      title="AI Assistant"
+      aria-label="AI Assistant"
+      className={cn(
+        "fixed bottom-4 right-4 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full bg-siam-blue text-white shadow-card print:hidden",
+        "transition-[transform,opacity] duration-premium hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-siam-blue",
+        hidden && "pointer-events-none translate-y-20 opacity-0"
+      )}
+    >
+      <Sparkles className="h-5 w-5 text-siam-yellow" aria-hidden />
+    </Link>
   );
 }

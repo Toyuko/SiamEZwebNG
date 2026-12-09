@@ -1,12 +1,14 @@
 "use client";
 
-import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
-import { CalendarDays, ChevronDown, MoreHorizontal, Search, X } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, RotateCw } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { getPathname, useRouter } from "@/i18n/navigation";
 import { AdminPageShell } from "@/components/admin/AdminPageShell";
-import { CaseOpenLink } from "@/components/admin/work-center/CaseOpenLink";
-import { WorkRowMenu } from "@/components/admin/work-center/WorkRowMenu";
-import { WorkStatusBadge } from "@/components/admin/work-center/WorkStatusBadge";
+import { warmAdminHref } from "@/components/admin/work-center/CaseOpenLink";
+import { WorkCenterSearchBox } from "@/components/admin/work-center/WorkCenterSearchBox";
+import { WorkCenterTable, type RowHandlers } from "@/components/admin/work-center/WorkCenterTable";
+import type { StaffOption } from "@/components/admin/work-center/AssignCell";
 import {
   invalidateWorkListCache,
   readWorkListCache,
@@ -15,143 +17,41 @@ import {
 } from "@/components/admin/work-center/list-cache";
 import { rememberWorkCenterQuery } from "@/components/admin/work-center/query-memory";
 import {
-  PAYMENT_TONE_CLASS,
   WORK_CENTER_PAGE_SIZES,
-  WORK_CENTER_SEARCH_DEBOUNCE_MS,
   WORK_CENTER_TABS,
+  defaultSortDir,
   normalizePageSize,
   parseWorkCenterQuery,
   serializeWorkCenterQuery,
+  type WorkCenterPaymentFilter,
   type WorkCenterQuery,
+  type WorkCenterSort,
 } from "@/lib/admin/work-center";
-import { LEAD_SOURCES, LEAD_SOURCE_LABELS, formatThb } from "@/lib/jobs/intake";
+import { LEAD_SOURCES, LEAD_SOURCE_LABELS } from "@/lib/jobs/intake";
 import type { WorkCenterItem } from "@/data-access/work-center";
 import { cn } from "@/lib/utils";
 
-const updatedFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+type HistoryMode = "push" | "replace" | "none";
 
-function formatUpdated(iso: string) {
-  return updatedFormatter.format(new Date(iso));
-}
+const FIELD_CLASS = "h-11 rounded-xl border border-[#DCE6F5] bg-white px-3 text-sm text-siam-ink";
 
-function paymentLabel(status: string) {
-  if (status === "paid") return "Paid";
-  if (status === "partial") return "Partial";
-  return "Pending";
-}
-
-const WorkRow = memo(function WorkRow({
-  item,
-  menuOpen,
-  onToggleMenu,
-  onCloseMenu,
-  onChanged,
-  staff,
-}: {
-  item: WorkCenterItem;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
-  onCloseMenu: () => void;
-  onChanged: () => void;
-  staff: { id: string; name: string | null; email: string; role?: string | null }[];
-}) {
-  const anchorRef = useRef<HTMLButtonElement>(null);
-  const [menuStyle, setMenuStyle] = useState<CSSProperties>();
-
-  function toggleMenu() {
-    const rect = anchorRef.current?.getBoundingClientRect();
-    if (rect) {
-      const menuWidth = 256;
-      const estimatedHeight = 280;
-      const openUp = rect.bottom + estimatedHeight > window.innerHeight;
-      const left = Math.min(
-        Math.max(8, rect.right - menuWidth),
-        Math.max(8, window.innerWidth - menuWidth - 8)
-      );
-      setMenuStyle({
-        position: "fixed",
-        top: openUp ? Math.max(8, rect.top - estimatedHeight) : rect.bottom + 4,
-        left,
-        marginTop: 0,
-      });
-    }
-    onToggleMenu();
-  }
-
+function isTypingTarget(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
   return (
-    <tr className="transition-colors hover:bg-siam-surface/50">
-      <td className="px-4 py-3">
-        <CaseOpenLink id={item.id} className="font-semibold text-siam-ink hover:text-siam-blue">
-          {item.customerName}
-        </CaseOpenLink>
-        <p className="mt-0.5 text-xs text-siam-ink-muted">
-          {[item.customerEmail, item.customerPhone].filter(Boolean).join(" · ") || "—"}
-        </p>
-        {item.primaryAction ? (
-          <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-            {item.primaryAction}
-          </p>
-        ) : null}
-      </td>
-      <td className="px-3 py-3 font-mono text-xs text-siam-ink">{item.caseNumber}</td>
-      <td className="px-3 py-3 text-siam-ink">{item.serviceName}</td>
-      <td className="px-3 py-3">
-        <WorkStatusBadge status={item.status} />
-      </td>
-      <td className="px-3 py-3">
-        <span
-          className={cn(
-            "inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold",
-            PAYMENT_TONE_CLASS[item.paymentStatus] ?? PAYMENT_TONE_CLASS.unpaid
-          )}
-        >
-          {paymentLabel(item.paymentStatus)}
-        </span>
-        {item.outstandingSatang > 0 ? (
-          <p className="mt-0.5 text-xs text-siam-ink-muted">{formatThb(item.outstandingSatang)} due</p>
-        ) : null}
-      </td>
-      <td className="px-3 py-3 text-siam-ink-muted">
-        {item.assignedStaff?.name || item.assignedStaff?.email || "Unassigned"}
-      </td>
-      <td className="px-3 py-3 text-siam-ink-muted">{formatUpdated(item.updatedAt)}</td>
-      <td className="relative px-4 py-3 text-right">
-        <div className="inline-flex items-center gap-1">
-          <CaseOpenLink
-            id={item.id}
-            className="inline-flex h-9 items-center rounded-lg bg-siam-blue px-3 text-xs font-semibold text-white"
-          >
-            Open
-          </CaseOpenLink>
-          <button
-            ref={anchorRef}
-            type="button"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCE6F5] text-siam-ink-muted hover:bg-siam-surface"
-            aria-label="More actions"
-            aria-expanded={menuOpen}
-            onClick={toggleMenu}
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
-        </div>
-        {menuOpen ? (
-          <WorkRowMenu
-            item={item}
-            staff={staff}
-            onChanged={onChanged}
-            onClose={onCloseMenu}
-            style={menuStyle}
-          />
-        ) : null}
-      </td>
-    </tr>
+    el.isContentEditable ||
+    el.tagName === "INPUT" ||
+    el.tagName === "TEXTAREA" ||
+    el.tagName === "SELECT"
   );
-});
+}
+
+/** Rows of whichever layout (table or cards) is currently visible. */
+function visibleRows(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-work-row]")).filter(
+    (row) => row.offsetParent !== null
+  );
+}
 
 export function WorkCenterClient({
   initial,
@@ -161,70 +61,118 @@ export function WorkCenterClient({
 }: {
   initial: WorkCenterListResponse;
   services: { id: string; name: string }[];
-  staff: { id: string; name: string | null; email: string; role?: string | null }[];
+  staff: StaffOption[];
   query: WorkCenterQuery;
 }) {
+  const t = useTranslations("adminWorkCenter");
+  const locale = useLocale();
+  const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
-  const [searchInput, setSearchInput] = useState(initialQuery.search);
   const [data, setData] = useState(initial);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [moreOpen, setMoreOpen] = useState(
-    Boolean(initialQuery.source !== "all" || initialQuery.dateFrom || initialQuery.dateTo || initialQuery.paymentStatus !== "all")
+    Boolean(
+      initialQuery.source !== "all" ||
+        initialQuery.dateFrom ||
+        initialQuery.dateTo ||
+        (initialQuery.paymentStatus !== "all" && initialQuery.paymentStatus !== "outstanding")
+    )
   );
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const historyMode = useRef<HistoryMode>("none");
   const serverKey = serializeWorkCenterQuery(initialQuery);
   const queryKey = serializeWorkCenterQuery(query);
   const skipServerSync = useRef(serverKey);
   const skipInitialFetch = useRef(true);
 
+  /** Change filters. Discrete changes add a history entry so Back restores the previous view. */
+  const update = useCallback((patch: Partial<WorkCenterQuery>, mode: HistoryMode = "push") => {
+    historyMode.current = mode;
+    setQuery((current) => ({ ...current, page: 1, ...patch }));
+  }, []);
+
+  // The server re-rendered with new search params (e.g. sidebar link): adopt them.
   useEffect(() => {
     if (skipServerSync.current === serverKey) return;
     skipServerSync.current = serverKey;
     skipInitialFetch.current = true;
+    historyMode.current = "none";
     setQuery(initialQuery);
-    setSearchInput(initialQuery.search);
     setData(initial);
   }, [serverKey, initialQuery, initial]);
 
   useEffect(() => {
-    const next = searchInput.trim().slice(0, 80);
-    if (next === query.search) return;
-    const handle = window.setTimeout(() => {
-      setQuery((current) => ({ ...current, search: next, page: 1 }));
-    }, WORK_CENTER_SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(handle);
-  }, [searchInput, query.search]);
-
-  useEffect(() => {
     const onPop = () => {
       const params = Object.fromEntries(new URLSearchParams(window.location.search).entries());
-      const next = parseWorkCenterQuery(params);
-      setSearchInput(next.search);
-      setQuery(next);
+      historyMode.current = "none";
+      setQuery(parseWorkCenterQuery(params));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Close the row menu on Escape or a click outside it.
   useEffect(() => {
     if (!openMenuId) return;
     const close = () => setOpenMenuId(null);
-    window.addEventListener("keydown", onKey);
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") close();
     }
-    return () => window.removeEventListener("keydown", onKey);
+    function onPointer(event: PointerEvent) {
+      const target = event.target as HTMLElement;
+      if (target.closest('[role="dialog"][data-row-control], [aria-haspopup="dialog"]')) return;
+      close();
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
   }, [openMenuId]);
 
+  // Keyboard: "/" focuses search, j / k move between rows (Enter on a row opens it).
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (event.key === "/") {
+        event.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
+      if (event.key !== "j" && event.key !== "k") return;
+      const rows = visibleRows();
+      if (rows.length === 0) return;
+      event.preventDefault();
+      const current = rows.findIndex((row) => row.contains(document.activeElement));
+      const next =
+        current === -1
+          ? event.key === "j"
+            ? 0
+            : rows.length - 1
+          : Math.min(rows.length - 1, Math.max(0, current + (event.key === "j" ? 1 : -1)));
+      rows[next]?.focus();
+      rows[next]?.scrollIntoView({ block: "nearest" });
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Sync the URL and fetch. Previous rows stay on screen while the next page loads.
   useEffect(() => {
     rememberWorkCenterQuery(queryKey);
     const nextUrl = `${window.location.pathname}${queryKey ? `?${queryKey}` : ""}`;
     const currentUrl = `${window.location.pathname}${window.location.search}`;
-    if (!skipInitialFetch.current && currentUrl !== nextUrl) {
-      window.history.replaceState(null, "", nextUrl);
+    if (!skipInitialFetch.current && currentUrl !== nextUrl && historyMode.current !== "none") {
+      if (historyMode.current === "push") window.history.pushState(null, "", nextUrl);
+      else window.history.replaceState(null, "", nextUrl);
     }
+    historyMode.current = "push";
 
     if (skipInitialFetch.current) {
       skipInitialFetch.current = false;
@@ -237,29 +185,29 @@ export function WorkCenterClient({
 
     const controller = new AbortController();
     let ignore = false;
-    const fresh = cached && Date.now() - cached.at < 4_000;
-    if (fresh) {
+    if (cached && Date.now() - cached.at < 4_000) {
       setLoading(false);
-      setError(null);
+      setError(false);
       return () => controller.abort();
     }
 
     setLoading(true);
-    setError(null);
+    setError(false);
     void (async () => {
       try {
         const response = await fetch(
           `/api/admin/work-center${queryKey ? `?${queryKey}` : ""}`,
           { signal: controller.signal, cache: "no-store" }
         );
-        if (!response.ok) throw new Error("request failed");
+        if (!response.ok) throw new Error(`Work Center list responded ${response.status}`);
         const next = (await response.json()) as WorkCenterListResponse;
         if (ignore) return;
         writeWorkListCache(queryKey, next);
         setData(next);
       } catch (err) {
         if (ignore || (err as Error).name === "AbortError") return;
-        setError("Could not refresh work items. Showing the last results.");
+        console.error("[work-center] refresh failed", err);
+        setError(true);
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -273,163 +221,253 @@ export function WorkCenterClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryKey, refreshToken]);
 
-  function refresh() {
+  const refresh = useCallback(() => {
     invalidateWorkListCache();
     setOpenMenuId(null);
     setRefreshToken((value) => value + 1);
-  }
+  }, []);
+
+  const handlers = useMemo<RowHandlers>(
+    () => ({
+      onOpen: (id, newTab) => {
+        const href = `/admin/work-center/${id}`;
+        if (newTab) {
+          window.open(getPathname({ href, locale }), "_blank", "noopener");
+          return;
+        }
+        warmAdminHref(href, (path) => router.prefetch(path));
+        router.push(href);
+      },
+      onToggleMenu: (id) => setOpenMenuId((current) => (current === id ? null : id)),
+      onCloseMenu: () => setOpenMenuId(null),
+      onChanged: refresh,
+      onAssigned: (caseId, assignedStaff) => {
+        invalidateWorkListCache();
+        setData((current) => ({
+          ...current,
+          items: current.items.map((item: WorkCenterItem) =>
+            item.id === caseId
+              ? {
+                  ...item,
+                  assignedStaff,
+                  actions: assignedStaff
+                    ? item.actions.filter((action) => action.code !== "unassigned")
+                    : item.actions,
+                }
+              : item
+          ),
+        }));
+      },
+    }),
+    [locale, refresh, router]
+  );
+
+  const commitSearch = useCallback((search: string) => update({ search }, "replace"), [update]);
+
+  const onSort = useCallback(
+    (column: WorkCenterSort) =>
+      setQuery((current) => {
+        historyMode.current = "push";
+        const dir =
+          current.sort === column
+            ? current.dir === "asc"
+              ? "desc"
+              : "asc"
+            : defaultSortDir(column);
+        return { ...current, sort: column, dir, page: 1 };
+      }),
+    []
+  );
+
+  const filtersActive =
+    Boolean(query.search) ||
+    query.staffId !== "all" ||
+    query.serviceId !== "all" ||
+    query.paymentStatus !== "all" ||
+    query.assigned !== "all" ||
+    query.source !== "all" ||
+    Boolean(query.dateFrom || query.dateTo);
+
+  const clearFilters = () =>
+    update({
+      search: "",
+      staffId: "all",
+      serviceId: "all",
+      paymentStatus: "all",
+      assigned: "all",
+      source: "all",
+      dateFrom: "",
+      dateTo: "",
+    });
 
   const items = data.items;
   const total = data.total;
-  const page = query.page;
   const totalPages = Math.max(data.totalPages, 1);
-  const tab = query.tab;
+  const showSkeleton = loading && items.length === 0;
+
+  const emptyState = (
+    <div className="space-y-3">
+      <p>{filtersActive || query.tab !== "all" ? t("empty") : t("emptyNone")}</p>
+      {filtersActive ? (
+        <button
+          type="button"
+          onClick={clearFilters}
+          className="inline-flex min-h-11 items-center rounded-xl border border-[#DCE6F5] px-4 text-sm font-semibold text-siam-ink hover:bg-siam-surface"
+        >
+          {t("clearFilters")}
+        </button>
+      ) : null}
+    </div>
+  );
 
   return (
-    <AdminPageShell
-      title="Work Center"
-      description="Manage every customer booking, case, and service from one place."
-      actions={
-        <>
-          <Link
-            href="/admin/calendar"
-            prefetch
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DCE6F5] bg-white px-3 text-sm font-semibold text-siam-ink hover:bg-siam-surface"
-          >
-            <CalendarDays className="h-4 w-4 text-siam-blue" aria-hidden />
-            Calendar
-          </Link>
-          <Link
-            href="/admin/jobs/new"
-            prefetch
-            className="inline-flex h-10 items-center rounded-xl bg-siam-yellow px-4 text-sm font-bold text-siam-navy shadow-soft"
-          >
-            + New Job
-          </Link>
-        </>
-      }
-    >
-      <div className="flex gap-1 overflow-x-auto rounded-2xl border border-[#DCE6F5] bg-white p-1.5 shadow-soft">
+    <AdminPageShell title={t("title")} description={t("description")}>
+      <nav
+        aria-label={t("tabsLabel")}
+        className="flex gap-1 overflow-x-auto rounded-2xl border border-[#DCE6F5] bg-white p-1.5 shadow-soft md:flex-wrap md:overflow-visible"
+      >
         {WORK_CENTER_TABS.map((item) => {
-          const active = tab === item.id;
+          const active = query.tab === item.id;
+          const count = data.counts?.[item.id];
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => setQuery((current) => ({ ...current, tab: item.id, page: 1 }))}
+              aria-pressed={active}
+              onClick={() => update({ tab: item.id })}
               className={cn(
-                "shrink-0 rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-premium",
+                "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-colors duration-premium",
                 active
                   ? "bg-siam-blue text-white shadow-soft"
                   : "text-siam-ink-muted hover:bg-siam-surface hover:text-siam-ink"
               )}
             >
-              {item.label}
+              {t(`tabs.${item.id}`)}
+              {typeof count === "number" ? (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 text-xs tabular-nums",
+                    active
+                      ? "bg-white/20 text-white"
+                      : item.id === "needs_action" && count > 0
+                        ? "bg-amber-100 text-amber-900"
+                        : "bg-siam-surface text-siam-ink-muted"
+                  )}
+                >
+                  {count.toLocaleString(locale === "th" ? "th-TH" : "en-US")}
+                </span>
+              ) : null}
             </button>
           );
         })}
-      </div>
+      </nav>
 
       <div className="rounded-2xl border border-[#DCE6F5] bg-white p-3 shadow-soft sm:p-4">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-          <label className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-siam-ink-muted" />
-            <input
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Search customer, case ID, email, phone, service..."
-              className="h-11 w-full rounded-xl border border-[#DCE6F5] bg-siam-admin-bg/40 pl-10 pr-10 text-sm text-siam-ink outline-none ring-siam-blue focus:ring-2"
-              aria-label="Search work"
-            />
-            {searchInput ? (
-              <button
-                type="button"
-                className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-siam-ink-muted hover:bg-siam-surface"
-                aria-label="Clear search"
-                onClick={() => setSearchInput("")}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </label>
+        <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+          <WorkCenterSearchBox ref={searchRef} value={query.search} onCommit={commitSearch} />
 
-          <select
-            value={query.serviceId}
-            onChange={(event) =>
-              setQuery((current) => ({ ...current, serviceId: event.target.value, page: 1 }))
+          <div className="grid grid-cols-2 gap-2 sm:flex xl:contents">
+            <select
+              value={query.serviceId}
+              onChange={(event) => update({ serviceId: event.target.value })}
+              className={cn(FIELD_CLASS, "min-w-0 sm:flex-1 xl:w-48 xl:flex-none")}
+              aria-label={t("serviceLabel")}
+            >
+              <option value="all">{t("allServices")}</option>
+              <option value="other">{t("otherService")}</option>
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {service.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={query.staffId}
+              onChange={(event) => update({ staffId: event.target.value })}
+              className={cn(FIELD_CLASS, "min-w-0 sm:flex-1 xl:w-44 xl:flex-none")}
+              aria-label={t("staffLabel")}
+            >
+              <option value="all">{t("allStaff")}</option>
+              {staff.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.role === "freelancer"
+                    ? t("freelancer", { name: person.name || person.email })
+                    : person.name || person.email}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setMoreOpen((open) => !open)}
+              className="col-span-2 inline-flex h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[#DCE6F5] px-3 text-sm font-semibold text-siam-ink hover:bg-siam-surface"
+              aria-expanded={moreOpen}
+              aria-controls="work-center-more-filters"
+            >
+              {t("moreFilters")}
+              <ChevronDown className={cn("h-4 w-4 transition-transform", moreOpen && "rotate-180")} aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("quickFilters")}>
+          <QuickChip
+            active={query.assigned === "unassigned"}
+            onClick={() => update({ assigned: query.assigned === "unassigned" ? "all" : "unassigned" })}
+            tone="amber"
+          >
+            {t("quickUnassigned")}
+          </QuickChip>
+          <QuickChip
+            active={query.paymentStatus === "outstanding"}
+            onClick={() =>
+              update({ paymentStatus: query.paymentStatus === "outstanding" ? "all" : "outstanding" })
             }
-            className="h-11 rounded-xl border border-[#DCE6F5] bg-white px-3 text-sm text-siam-ink"
-            aria-label="Service"
+            tone="red"
           >
-            <option value="all">All services</option>
-            <option value="other">Other</option>
-            {services.map((service) => (
-              <option key={service.id} value={service.id}>
-                {service.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={query.staffId}
-            onChange={(event) =>
-              setQuery((current) => ({ ...current, staffId: event.target.value, page: 1 }))
-            }
-            className="h-11 rounded-xl border border-[#DCE6F5] bg-white px-3 text-sm text-siam-ink"
-            aria-label="Staff"
-          >
-            <option value="all">All staff</option>
-            {staff.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.role === "freelancer"
-                  ? `${person.name || person.email} (freelancer)`
-                  : person.name || person.email}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setMoreOpen((open) => !open)}
-            className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-[#DCE6F5] px-3 text-sm font-semibold text-siam-ink hover:bg-siam-surface"
-            aria-expanded={moreOpen}
-          >
-            More Filters
-            <ChevronDown className={cn("h-4 w-4 transition-transform", moreOpen && "rotate-180")} />
-          </button>
+            {t("quickDue")}
+          </QuickChip>
+          {filtersActive ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="min-h-9 rounded-full px-3 text-sm font-semibold text-siam-blue hover:underline"
+            >
+              {t("clearFilters")}
+            </button>
+          ) : null}
         </div>
 
         {moreOpen ? (
-          <div className="mt-3 grid gap-2 border-t border-[#DCE6F5] pt-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            id="work-center-more-filters"
+            className="mt-3 grid gap-2 border-t border-[#DCE6F5] pt-3 sm:grid-cols-2 lg:grid-cols-4"
+          >
             <label className="text-xs font-semibold text-siam-ink-muted">
-              Payment
+              {t("paymentLabel")}
               <select
                 value={query.paymentStatus}
                 onChange={(event) =>
-                  setQuery((current) => ({
-                    ...current,
-                    paymentStatus: event.target.value as WorkCenterQuery["paymentStatus"],
-                    page: 1,
-                  }))
+                  update({ paymentStatus: event.target.value as WorkCenterPaymentFilter })
                 }
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               >
-                <option value="all">Any payment</option>
-                <option value="unpaid">Unpaid</option>
-                <option value="partial">Partial</option>
-                <option value="paid">Paid</option>
+                <option value="all">{t("anyPayment")}</option>
+                <option value="outstanding">{t("paymentOutstanding")}</option>
+                <option value="unpaid">{t("paymentUnpaid")}</option>
+                <option value="partial">{t("paymentPartial")}</option>
+                <option value="paid">{t("paymentPaid")}</option>
               </select>
             </label>
             <label className="text-xs font-semibold text-siam-ink-muted">
-              Booking source
+              {t("sourceLabel")}
               <select
                 value={query.source}
-                onChange={(event) =>
-                  setQuery((current) => ({ ...current, source: event.target.value, page: 1 }))
-                }
+                onChange={(event) => update({ source: event.target.value })}
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               >
-                <option value="all">Any source</option>
+                <option value="all">{t("anySource")}</option>
                 {LEAD_SOURCES.map((source) => (
                   <option key={source} value={source}>
                     {LEAD_SOURCE_LABELS[source]}
@@ -438,24 +476,20 @@ export function WorkCenterClient({
               </select>
             </label>
             <label className="text-xs font-semibold text-siam-ink-muted">
-              From
+              {t("dateFrom")}
               <input
                 type="date"
                 value={query.dateFrom}
-                onChange={(event) =>
-                  setQuery((current) => ({ ...current, dateFrom: event.target.value, page: 1 }))
-                }
+                onChange={(event) => update({ dateFrom: event.target.value })}
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               />
             </label>
             <label className="text-xs font-semibold text-siam-ink-muted">
-              To
+              {t("dateTo")}
               <input
                 type="date"
                 value={query.dateTo}
-                onChange={(event) =>
-                  setQuery((current) => ({ ...current, dateTo: event.target.value, page: 1 }))
-                }
+                onChange={(event) => update({ dateTo: event.target.value })}
                 className="mt-1 h-10 w-full rounded-xl border border-[#DCE6F5] px-3 text-sm text-siam-ink"
               />
             </label>
@@ -464,23 +498,19 @@ export function WorkCenterClient({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={cn("text-sm text-siam-ink-muted", loading && "opacity-60")} aria-live="polite">
-          {loading ? "Updating… " : null}
-          {total.toLocaleString()} work item{total === 1 ? "" : "s"}
-          {tab === "needs_action" ? " needing attention" : ""}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className={cn("text-sm text-siam-ink-muted", loading && "opacity-60")} aria-live="polite">
+            {loading ? `${t("updating")} ` : null}
+            {t("itemsCount", { count: total })}
+          </p>
+          <p className="hidden text-xs text-siam-ink-muted lg:block">{t("shortcuts")}</p>
+        </div>
         <label className="flex items-center gap-2 text-sm text-siam-ink-muted">
-          Rows
+          {t("rows")}
           <select
             value={query.pageSize}
-            aria-label="Rows per page"
-            onChange={(event) =>
-              setQuery((current) => ({
-                ...current,
-                pageSize: normalizePageSize(event.target.value),
-                page: 1,
-              }))
-            }
+            aria-label={t("rowsPerPage")}
+            onChange={(event) => update({ pageSize: normalizePageSize(event.target.value) })}
             className="h-9 rounded-lg border border-[#DCE6F5] bg-white px-2 text-sm text-siam-ink"
           >
             {WORK_CENTER_PAGE_SIZES.map((size) => (
@@ -491,122 +521,95 @@ export function WorkCenterClient({
           </select>
         </label>
       </div>
+
       {error ? (
-        <p className="text-sm text-red-700" role="alert">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800"
+        >
+          {t("refreshError")}
+          <button
+            type="button"
+            onClick={refresh}
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-3 font-semibold hover:bg-red-100"
+          >
+            <RotateCw className="h-4 w-4" aria-hidden />
+            {t("retry")}
+          </button>
+        </div>
       ) : null}
 
-      <div
-        className={cn(
-          "hidden overflow-x-auto rounded-2xl border border-[#DCE6F5] bg-white shadow-soft md:block",
-          loading && "opacity-70"
-        )}
-      >
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-[#DCE6F5] text-xs uppercase tracking-wide text-siam-ink-muted">
-              <th className="px-4 py-3 font-semibold">Customer</th>
-              <th className="px-3 py-3 font-semibold">Work ID</th>
-              <th className="px-3 py-3 font-semibold">Service</th>
-              <th className="px-3 py-3 font-semibold">Status</th>
-              <th className="px-3 py-3 font-semibold">Payment</th>
-              <th className="px-3 py-3 font-semibold">Assigned</th>
-              <th className="px-3 py-3 font-semibold">Updated</th>
-              <th className="px-4 py-3 font-semibold text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#DCE6F5]">
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-siam-ink-muted">
-                  No work matches these filters.
-                </td>
-              </tr>
-            ) : (
-              items.map((item) => (
-                <WorkRow
-                  key={item.id}
-                  item={item}
-                  staff={staff}
-                  menuOpen={openMenuId === item.id}
-                  onToggleMenu={() => setOpenMenuId((id) => (id === item.id ? null : item.id))}
-                  onCloseMenu={() => setOpenMenuId(null)}
-                  onChanged={refresh}
-                />
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="space-y-3 md:hidden">
-        {items.length === 0 ? (
-          <li className="rounded-2xl border border-[#DCE6F5] bg-white p-6 text-center text-sm text-siam-ink-muted shadow-soft">
-            No work matches these filters.
-          </li>
-        ) : (
-          items.map((item) => (
-            <li key={item.id} className="rounded-2xl border border-[#DCE6F5] bg-white p-4 shadow-soft">
-              <CaseOpenLink id={item.id} className="block">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-siam-ink">{item.customerName}</p>
-                    <p className="mt-0.5 text-sm text-siam-ink-muted">{item.serviceName}</p>
-                    <p className="mt-0.5 font-mono text-xs text-siam-ink-muted">{item.caseNumber}</p>
-                  </div>
-                  <WorkStatusBadge status={item.status} />
-                </div>
-                {item.primaryAction ? (
-                  <p className="mt-2 text-xs font-medium text-amber-700">{item.primaryAction}</p>
-                ) : null}
-                <div className="mt-3 flex flex-wrap gap-2 text-xs text-siam-ink-muted">
-                  <span
-                    className={cn(
-                      "rounded-lg px-2 py-0.5 font-semibold",
-                      PAYMENT_TONE_CLASS[item.paymentStatus]
-                    )}
-                  >
-                    {paymentLabel(item.paymentStatus)}
-                  </span>
-                  <span>{item.assignedStaff?.name || item.assignedStaff?.email || "Unassigned"}</span>
-                  <span>{formatUpdated(item.updatedAt)}</span>
-                </div>
-              </CaseOpenLink>
-              <CaseOpenLink
-                id={item.id}
-                className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-xl bg-siam-blue text-sm font-semibold text-white"
-              >
-                Open
-              </CaseOpenLink>
-            </li>
-          ))
-        )}
-      </ul>
+      <WorkCenterTable
+        items={items}
+        staff={staff}
+        locale={locale}
+        sort={query.sort}
+        dir={query.dir}
+        onSort={onSort}
+        openMenuId={openMenuId}
+        handlers={handlers}
+        loading={loading}
+        showSkeleton={showSkeleton}
+        emptyState={emptyState}
+      />
 
       {totalPages > 1 ? (
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            disabled={page <= 1}
-            onClick={() => setQuery((current) => ({ ...current, page: page - 1 }))}
-            className="h-10 rounded-xl border border-[#DCE6F5] px-4 text-sm font-semibold disabled:opacity-40"
+            disabled={query.page <= 1}
+            onClick={() => update({ page: query.page - 1 })}
+            className="min-h-11 rounded-xl border border-[#DCE6F5] px-4 text-sm font-semibold disabled:opacity-40"
           >
-            Previous
+            {t("previous")}
           </button>
           <p className="text-sm text-siam-ink-muted">
-            Page {page} of {totalPages}
+            {t("pageOf", { page: query.page, total: totalPages })}
           </p>
           <button
             type="button"
-            disabled={page >= totalPages}
-            onClick={() => setQuery((current) => ({ ...current, page: page + 1 }))}
-            className="h-10 rounded-xl border border-[#DCE6F5] px-4 text-sm font-semibold disabled:opacity-40"
+            disabled={query.page >= totalPages}
+            onClick={() => update({ page: query.page + 1 })}
+            className="min-h-11 rounded-xl border border-[#DCE6F5] px-4 text-sm font-semibold disabled:opacity-40"
           >
-            Next
+            {t("next")}
           </button>
         </div>
       ) : null}
     </AdminPageShell>
+  );
+}
+
+function QuickChip({
+  active,
+  onClick,
+  tone,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  tone: "amber" | "red";
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors",
+        active
+          ? tone === "amber"
+            ? "border-amber-400 bg-amber-100 text-amber-900"
+            : "border-red-300 bg-red-100 text-red-900"
+          : "border-[#DCE6F5] bg-white text-siam-ink-muted hover:bg-siam-surface hover:text-siam-ink"
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn("h-2 w-2 rounded-full", tone === "amber" ? "bg-amber-500" : "bg-red-500")}
+      />
+      {children}
+    </button>
   );
 }

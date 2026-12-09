@@ -1,27 +1,21 @@
 "use client";
 
-import { useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { assignStaff, updateCaseStatus } from "@/actions/case";
+import { updateCaseStatus } from "@/actions/case";
 import { markServiceJobPaid } from "@/actions/admin";
+import { reassignWorkItemAction } from "@/actions/work-center";
 import type { WorkCenterItem } from "@/data-access/work-center";
 import { invalidateWorkListCache } from "@/components/admin/work-center/list-cache";
+import type { StaffOption } from "@/components/admin/work-center/AssignCell";
 import {
   CASE_STATUS_LABELS,
   CASE_STATUS_TRANSITIONS,
   canTransitionCaseStatus,
 } from "@/lib/domain/case-status";
-import { isDestructiveCaseStatus } from "@/lib/admin/work-center";
+import { formatWorkDateTime, isDestructiveCaseStatus } from "@/lib/admin/work-center";
 import type { CaseStatus } from "@prisma/client";
-
-function formatWhen(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
-}
 
 export function WorkRowMenu({
   item,
@@ -31,16 +25,24 @@ export function WorkRowMenu({
   style,
 }: {
   item: WorkCenterItem;
-  staff: { id: string; name: string | null; email: string; role?: string | null }[];
+  staff: StaffOption[];
   onChanged: () => void;
   onClose: () => void;
   style?: CSSProperties;
 }) {
+  const t = useTranslations("adminWorkCenter");
+  const locale = useLocale() === "th" ? "th" : "en";
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const statusOptions = (Object.keys(CASE_STATUS_TRANSITIONS) as CaseStatus[]).filter(
     (status) => status === item.status || canTransitionCaseStatus(item.status, status)
   );
+
+  // Move focus into the menu so keyboard users land on its first control.
+  useEffect(() => {
+    panelRef.current?.querySelector<HTMLElement>("select, button, a")?.focus();
+  }, []);
 
   function finish() {
     invalidateWorkListCache();
@@ -49,9 +51,9 @@ export function WorkRowMenu({
 
   function changeStatus(status: CaseStatus) {
     if (status === item.status) return;
-    const label = CASE_STATUS_LABELS[status]?.en ?? status;
+    const label = CASE_STATUS_LABELS[status]?.[locale] ?? status;
     if (isDestructiveCaseStatus(status)) {
-      const confirmed = window.confirm(`Change this work item to ${label}?`);
+      const confirmed = window.confirm(t("menu.statusConfirm", { status: label }));
       if (!confirmed) return;
     }
     setError(null);
@@ -60,34 +62,33 @@ export function WorkRowMenu({
         await updateCaseStatus(item.id, status);
         finish();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not update status");
+        console.error("[work-center] status change failed", err);
+        setError(t("menu.statusError"));
       }
     });
   }
 
   function changeStaff(userId: string) {
-    if (!userId) return;
     setError(null);
     startTransition(async () => {
-      try {
-        await assignStaff(item.id, userId, "support");
-        finish();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not assign staff");
+      const result = await reassignWorkItemAction({ caseId: item.id, userId: userId || null });
+      if (!result.ok) {
+        setError(t("assignError"));
+        return;
       }
+      finish();
     });
   }
 
   function markPaid() {
-    const confirmed = window.confirm(
-      "Mark this work item as paid? This records a payment and updates the invoice."
-    );
+    const confirmed = window.confirm(t("menu.markPaidConfirm"));
     if (!confirmed) return;
     setError(null);
     startTransition(async () => {
       const result = await markServiceJobPaid(item.id);
       if (!result.success) {
-        setError(result.error ?? "Could not update payment");
+        console.error("[work-center] mark paid failed", result.error);
+        setError(t("menu.paymentError"));
         return;
       }
       finish();
@@ -96,23 +97,27 @@ export function WorkRowMenu({
 
   return (
     <div
+      ref={panelRef}
+      role="dialog"
+      aria-label={t("moreActions", { customer: item.customerName })}
       style={style}
+      data-row-control
       className="z-50 mt-1 w-64 rounded-xl border border-[#DCE6F5] bg-white p-2 text-left shadow-card"
     >
       <p className="px-2 py-1.5 text-xs text-siam-ink-muted">
         {item.scheduledAt
-          ? `Appointment ${formatWhen(item.scheduledAt)}`
-          : "No appointment scheduled"}
+          ? t("menu.appointment", { when: formatWorkDateTime(item.scheduledAt, { locale }) })
+          : t("menu.noAppointment")}
       </p>
       <label className="block px-2 py-1 text-xs font-semibold text-siam-ink-muted">
-        Assign
+        {t("menu.assign")}
         <select
           className="mt-1 h-9 w-full rounded-lg border border-[#DCE6F5] bg-white px-2 text-sm text-siam-ink"
           value={item.assignedStaff?.id ?? ""}
           disabled={pending}
           onChange={(event) => changeStaff(event.target.value)}
         >
-          <option value="">Unassigned</option>
+          <option value="">{t("unassigned")}</option>
           {staff.map((person) => (
             <option key={person.id} value={person.id}>
               {person.name || person.email}
@@ -121,7 +126,7 @@ export function WorkRowMenu({
         </select>
       </label>
       <label className="mt-1 block px-2 py-1 text-xs font-semibold text-siam-ink-muted">
-        Status
+        {t("menu.status")}
         <select
           className="mt-1 h-9 w-full rounded-lg border border-[#DCE6F5] bg-white px-2 text-sm text-siam-ink"
           value={item.status}
@@ -130,7 +135,7 @@ export function WorkRowMenu({
         >
           {statusOptions.map((status) => (
             <option key={status} value={status}>
-              {CASE_STATUS_LABELS[status]?.en ?? status}
+              {CASE_STATUS_LABELS[status]?.[locale] ?? status}
             </option>
           ))}
         </select>
@@ -140,9 +145,9 @@ export function WorkRowMenu({
           type="button"
           disabled={pending}
           onClick={markPaid}
-          className="mt-1 block w-full rounded-lg px-2 py-2 text-left text-sm font-semibold text-siam-ink hover:bg-siam-surface disabled:opacity-50"
+          className="mt-1 block min-h-11 w-full rounded-lg px-2 py-2 text-left text-sm font-semibold text-siam-ink hover:bg-siam-surface disabled:opacity-50"
         >
-          Mark paid
+          {t("menu.markPaid")}
         </button>
       ) : null}
       {error ? (
@@ -156,30 +161,30 @@ export function WorkRowMenu({
         className="block rounded-lg px-2 py-2 text-sm hover:bg-siam-surface"
         onClick={onClose}
       >
-        Open work
+        {t("menu.openWork")}
       </Link>
       <Link
         href={`/admin/jobs/${item.id}`}
         className="block rounded-lg px-2 py-2 text-sm hover:bg-siam-surface"
         onClick={onClose}
       >
-        Edit job details
+        {t("menu.editJob")}
       </Link>
       <Link
         href={`/admin/calendar/new?caseId=${encodeURIComponent(item.id)}`}
         className="block rounded-lg px-2 py-2 text-sm hover:bg-siam-surface"
         onClick={onClose}
       >
-        {item.scheduledAt ? "View appointment" : "Schedule appointment"}
+        {item.scheduledAt ? t("menu.viewAppointment") : t("menu.scheduleAppointment")}
       </Link>
       <Link
         href={`/admin/invoices/new?caseId=${encodeURIComponent(item.id)}`}
         className="block rounded-lg px-2 py-2 text-sm hover:bg-siam-surface"
         onClick={onClose}
       >
-        Create invoice
+        {t("menu.createInvoice")}
       </Link>
-      {pending ? <p className="px-2 py-1 text-xs text-siam-ink-muted">Saving…</p> : null}
+      {pending ? <p className="px-2 py-1 text-xs text-siam-ink-muted">{t("menu.saving")}</p> : null}
     </div>
   );
 }
