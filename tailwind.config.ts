@@ -1,7 +1,11 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: "class",
+  // Same as `darkMode: "class"` (Tailwind 3.4 emits `:where(.dark, .dark *)`), but `dark:`
+  // utilities are switched off inside `.light-only` — used by surfaces with no dark
+  // design (the admin), so an OS/user dark theme can't produce pale-on-white text there.
+  // Wrapped in :where() so specificity is unchanged.
+  darkMode: ["variant", "&:where(.dark, .dark *):not(:where(.light-only, .light-only *))"],
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
