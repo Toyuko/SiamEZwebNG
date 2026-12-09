@@ -132,7 +132,15 @@ const WorkRow = memo(function WorkRow({
         <WorkStatusBadge stage={item.stage} status={item.status} />
       </td>
       <td className="px-3 py-3 align-top">
-        <PaymentBadge state={item.paymentDisplay} dueSatang={item.dueSatang} />
+        <PaymentBadge
+          state={item.paymentDisplay}
+          totalSatang={item.totalSatang}
+          paidSatang={item.paidSatang}
+          dueSatang={item.dueSatang}
+          depositSatang={item.depositSatang}
+          depositState={item.depositState}
+          pendingSatang={item.pendingSatang}
+        />
       </td>
       <td className="px-2 py-2 align-top">
         <AssignCell item={item} staff={staff} onAssigned={handlers.onAssigned} />
@@ -203,7 +211,15 @@ const WorkCard = memo(function WorkCard({
       </div>
       {hint ? <p className={cn("mt-2 text-xs font-medium", HINT_TONE[hint.tone])}>{hint.text}</p> : null}
       <div className="mt-3 flex items-center justify-between gap-3">
-        <PaymentBadge state={item.paymentDisplay} dueSatang={item.dueSatang} />
+        <PaymentBadge
+          state={item.paymentDisplay}
+          totalSatang={item.totalSatang}
+          paidSatang={item.paidSatang}
+          dueSatang={item.dueSatang}
+          depositSatang={item.depositSatang}
+          depositState={item.depositState}
+          pendingSatang={item.pendingSatang}
+        />
         <time dateTime={item.updatedAt} className="text-xs text-siam-ink-muted">
           {formatWorkDateTime(item.updatedAt, { locale })}
         </time>

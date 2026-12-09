@@ -443,6 +443,29 @@ export function derivePaymentDisplay(input: {
   return { state: "paid", dueSatang: 0 };
 }
 
+/**
+ * Deposit progress for invoices that ask for a deposit first.
+ * "none" = no deposit set, or the job is cancelled / fully paid (nothing to show).
+ */
+export function deriveDepositState(input: {
+  status: CaseStatus;
+  depositSatang: number | null;
+  paidSatang: number;
+  dueSatang: number;
+}): "none" | "due" | "paid" {
+  if (!input.depositSatang || input.depositSatang <= 0) return "none";
+  if (CANCELLED.includes(input.status) || input.dueSatang <= 0) return "none";
+  return input.paidSatang >= input.depositSatang ? "paid" : "due";
+}
+
+/** Money totals for what the list currently shows (cancelled / refunded excluded). */
+export type WorkCenterMoneySummary = {
+  bookedSatang: number;
+  collectedSatang: number;
+  outstandingSatang: number;
+  pendingSatang: number;
+};
+
 const BANGKOK = "Asia/Bangkok";
 
 function bangkokYear(date: Date): number {

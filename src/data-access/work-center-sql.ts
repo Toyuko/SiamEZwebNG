@@ -100,12 +100,15 @@ export function searchCondition(term: string): Prisma.Sql | null {
 /** Latest-invoice total and approved payments, matching the badge on each row. */
 const PAYMENT_LATERAL = sql`
   LEFT JOIN LATERAL (
-    SELECT i.id, i.amount FROM invoices i
+    SELECT i.id, i.amount, i.deposit_amount FROM invoices i
     WHERE i.case_id = c.id ORDER BY i.created_at DESC LIMIT 1
   ) inv ON TRUE
   LEFT JOIN LATERAL (
-    SELECT COALESCE(SUM(p.amount), 0)::bigint AS paid FROM "Payment" p
-    WHERE inv.id IS NOT NULL AND p.invoice_id = inv.id AND p.status = 'approved'
+    SELECT
+      COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'approved'), 0)::bigint AS paid,
+      COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'submitted'), 0)::bigint AS pending
+    FROM "Payment" p
+    WHERE inv.id IS NOT NULL AND p.invoice_id = inv.id
   ) pay ON TRUE`;
 
 const TOTAL_EXPR = sql`COALESCE(inv.amount, c.deal_value, 0)`;
@@ -210,7 +213,9 @@ export function listSql(query: WorkCenterQuery, now: Date): Prisma.Sql {
       c.scheduled_at AS "scheduledAt",
       u.name AS "userName", u.email AS "userEmail", u.phone AS "userPhone",
       s.name AS "serviceName",
-      inv.amount AS "invoiceAmount", COALESCE(pay.paid, 0)::bigint AS "paidSatang",
+      inv.amount AS "invoiceAmount", inv.deposit_amount AS "depositAmount",
+      COALESCE(pay.paid, 0)::bigint AS "paidSatang",
+      COALESCE(pay.pending, 0)::bigint AS "pendingSatang",
       st.id AS "staffId", st.name AS "staffName", st.email AS "staffEmail",
       page.total
     FROM page
@@ -241,18 +246,28 @@ export function countSql(query: WorkCenterQuery, now: Date): Prisma.Sql {
     ${whereClause(parts)}`;
 }
 
-/** One pass for every tab badge, with the same non-tab filters as the list. */
+/**
+ * One pass for every tab badge (same non-tab filters as the list) plus money totals for
+ * exactly what the list shows (current tab too). Cancelled / refunded work is left out
+ * of the money totals so they match what staff can still collect.
+ */
 export function tabCountsSql(query: WorkCenterQuery, now: Date): Prisma.Sql {
-  const paymentJoin = query.paymentStatus !== "all" ? PAYMENT_LATERAL : empty;
   const columns = WORK_CENTER_TABS.map(
     (tab) => sql`COUNT(*) FILTER (WHERE ${tabCondition(tab.id, now)})::bigint AS ${Prisma.raw(`"${tab.id}"`)}`
   );
+  const live = sql`${tabCondition(query.tab, now)} AND ${statusNotIn(CANCELLED)}`;
+  const money = [
+    sql`COALESCE(SUM(${TOTAL_EXPR}) FILTER (WHERE ${live}), 0)::bigint AS "bookedSatang"`,
+    sql`COALESCE(SUM(${PAID_EXPR}) FILTER (WHERE ${live}), 0)::bigint AS "collectedSatang"`,
+    sql`COALESCE(SUM(GREATEST(${TOTAL_EXPR} - ${PAID_EXPR}, 0)) FILTER (WHERE ${live}), 0)::bigint AS "outstandingSatang"`,
+    sql`COALESCE(SUM(COALESCE(pay.pending, 0)) FILTER (WHERE ${live}), 0)::bigint AS "pendingSatang"`,
+  ];
   return sql`
-    SELECT ${join(columns, ", ")}
+    SELECT ${join([...columns, ...money], ", ")}
     FROM "Case" c
     LEFT JOIN "User" u ON u.id = c.user_id
     LEFT JOIN "Service" s ON s.id = c.service_id
-    ${paymentJoin}
+    ${PAYMENT_LATERAL}
     ${whereClause(baseConditions(query))}`;
 }
 
@@ -274,7 +289,9 @@ export type WorkCenterSqlRow = {
   userPhone: string | null;
   serviceName: string | null;
   invoiceAmount: number | null;
+  depositAmount: number | null;
   paidSatang: bigint | number;
+  pendingSatang: bigint | number;
   staffId: string | null;
   staffName: string | null;
   staffEmail: string | null;

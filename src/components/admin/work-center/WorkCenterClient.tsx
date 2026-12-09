@@ -27,7 +27,7 @@ import {
   type WorkCenterQuery,
   type WorkCenterSort,
 } from "@/lib/admin/work-center";
-import { LEAD_SOURCES, LEAD_SOURCE_LABELS } from "@/lib/jobs/intake";
+import { LEAD_SOURCES, LEAD_SOURCE_LABELS, formatThb } from "@/lib/jobs/intake";
 import type { WorkCenterItem } from "@/data-access/work-center";
 import { cn } from "@/lib/utils";
 
@@ -496,6 +496,30 @@ export function WorkCenterClient({
           </div>
         ) : null}
       </div>
+
+      {data.summary && data.summary.bookedSatang > 0 ? (
+        <dl
+          aria-label={t("summary.label")}
+          className={cn(
+            "grid grid-cols-2 gap-2 sm:grid-cols-4",
+            loading && "opacity-60"
+          )}
+        >
+          {(
+            [
+              ["booked", data.summary.bookedSatang, "text-siam-ink"],
+              ["collected", data.summary.collectedSatang, "text-emerald-700"],
+              ["remaining", data.summary.outstandingSatang, "text-red-700"],
+              ["pending", data.summary.pendingSatang, "text-sky-700"],
+            ] as const
+          ).map(([key, amount, tone]) => (
+            <div key={key} className="rounded-xl border border-[#DCE6F5] bg-white px-3 py-2">
+              <dt className="text-xs text-siam-ink-muted">{t(`summary.${key}`)}</dt>
+              <dd className={cn("text-base font-semibold tabular-nums", tone)}>{formatThb(amount)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

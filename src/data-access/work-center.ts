@@ -6,6 +6,7 @@ import { listAssignablePeople } from "@/data-access/job-intake";
 import { logAdminTiming } from "@/lib/admin/perf";
 import {
   WORK_CENTER_TABS,
+  deriveDepositState,
   deriveWorkActions,
   derivePaymentDisplay,
   deriveWorkStage,
@@ -17,6 +18,7 @@ import {
   type WorkCenterPageSize,
   type WorkCenterQuery,
   type WorkCenterTab,
+  type WorkCenterMoneySummary,
   type WorkCenterTabCounts,
   type WorkStage,
 } from "@/lib/admin/work-center";
@@ -44,6 +46,12 @@ export type WorkCenterItem = {
   paymentDisplay: PaymentDisplay;
   /** Amount staff should chase. Zero on cancelled / refunded work. */
   dueSatang: number;
+  /** Deposit asked for on the latest invoice, if any (satang). */
+  depositSatang: number | null;
+  /** Whether that deposit is still due, already covered, or not relevant. */
+  depositState: "none" | "due" | "paid";
+  /** Payments submitted by the customer but not yet approved by staff (satang). */
+  pendingSatang: number;
   outstandingSatang: number;
   paidSatang: number;
   totalSatang: number;
@@ -63,6 +71,7 @@ export type WorkCenterListResult = {
   totalPages: number;
   tab: WorkCenterTab;
   counts: WorkCenterTabCounts;
+  summary: WorkCenterMoneySummary;
 };
 
 function toNumber(value: bigint | number | null | undefined): number {
@@ -75,6 +84,7 @@ export function toWorkItem(row: WorkCenterSqlRow, now: Date): WorkCenterItem {
   const outstandingSatang = Math.max(0, totalSatang - paidSatang);
   const paymentStatus = paymentStanding(totalSatang, paidSatang);
   const payment = derivePaymentDisplay({ status: row.status, totalSatang, paidSatang });
+  const depositSatang = row.depositAmount ?? null;
   const assigned = row.staffId
     ? { id: row.staffId, name: row.staffName, email: row.staffEmail ?? "" }
     : null;
@@ -103,6 +113,14 @@ export function toWorkItem(row: WorkCenterSqlRow, now: Date): WorkCenterItem {
     paymentStatus,
     paymentDisplay: payment.state,
     dueSatang: payment.dueSatang,
+    depositSatang,
+    depositState: deriveDepositState({
+      status: row.status,
+      depositSatang,
+      paidSatang,
+      dueSatang: payment.dueSatang,
+    }),
+    pendingSatang: toNumber(row.pendingSatang),
     outstandingSatang,
     paidSatang,
     totalSatang,
@@ -127,11 +145,24 @@ function normalizeQuery(input: ListInput): WorkCenterQuery {
   return parseWorkCenterQuery(asParams);
 }
 
-async function queryTabCounts(query: WorkCenterQuery, now: Date): Promise<WorkCenterTabCounts> {
-  const [row] = await prisma.$queryRaw<Record<WorkCenterTab, bigint>[]>(tabCountsSql(query, now));
+async function queryTabCounts(
+  query: WorkCenterQuery,
+  now: Date
+): Promise<{ counts: WorkCenterTabCounts; summary: WorkCenterMoneySummary }> {
+  const [row] = await prisma.$queryRaw<
+    (Record<WorkCenterTab, bigint> & Record<keyof WorkCenterMoneySummary, bigint>)[]
+  >(tabCountsSql(query, now));
   const counts = {} as WorkCenterTabCounts;
   for (const tab of WORK_CENTER_TABS) counts[tab.id] = toNumber(row?.[tab.id]);
-  return counts;
+  return {
+    counts,
+    summary: {
+      bookedSatang: toNumber(row?.bookedSatang),
+      collectedSatang: toNumber(row?.collectedSatang),
+      outstandingSatang: toNumber(row?.outstandingSatang),
+      pendingSatang: toNumber(row?.pendingSatang),
+    },
+  };
 }
 
 /**
@@ -143,7 +174,7 @@ async function queryWorkCenter(input: ListInput): Promise<WorkCenterListResult> 
   const now = input.now ?? new Date();
   const query = normalizeQuery(input);
 
-  const [rows, counts] = await Promise.all([
+  const [rows, { counts, summary }] = await Promise.all([
     prisma.$queryRaw<WorkCenterSqlRow[]>(listSql(query, now)),
     queryTabCounts(query, now),
   ]);
@@ -162,6 +193,7 @@ async function queryWorkCenter(input: ListInput): Promise<WorkCenterListResult> 
     totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
     tab: query.tab,
     counts,
+    summary,
   };
   logAdminTiming("work-center.list", started, {
     total,
@@ -175,7 +207,8 @@ async function queryWorkCenter(input: ListInput): Promise<WorkCenterListResult> 
 
 const cachedWorkList = unstable_cache(
   async (key: string) => queryWorkCenter(parseWorkCenterQuery(Object.fromEntries(new URLSearchParams(key)))),
-  ["admin-work-center-list-v2"],
+  // Bump when the result shape changes so old cached entries are not served.
+  ["admin-work-center-list-v3"],
   { revalidate: 15, tags: ["admin-work-center"] }
 );
 

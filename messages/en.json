@@ -2909,6 +2909,18 @@
       "saving": "Saving…",
       "statusError": "Could not update status",
       "paymentError": "Could not update payment"
+    },
+    "amountTotal": "Total {amount}",
+    "amountPaid": "Paid {amount}",
+    "depositDue": "Deposit {amount} due",
+    "depositPaid": "Deposit {amount} paid",
+    "pendingCheck": "{amount} to verify",
+    "summary": {
+      "label": "Money for the work shown",
+      "booked": "Booked",
+      "collected": "Collected",
+      "remaining": "Remaining",
+      "pending": "Awaiting check"
     }
   }
 }

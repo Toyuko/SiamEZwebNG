@@ -2909,6 +2909,18 @@
       "saving": "กำลังบันทึก…",
       "statusError": "อัปเดตสถานะไม่สำเร็จ",
       "paymentError": "อัปเดตการชำระเงินไม่สำเร็จ"
+    },
+    "amountTotal": "ยอดรวม {amount}",
+    "amountPaid": "ชำระแล้ว {amount}",
+    "depositDue": "มัดจำ {amount} ค้างชำระ",
+    "depositPaid": "มัดจำ {amount} ชำระแล้ว",
+    "pendingCheck": "{amount} รอตรวจสอบ",
+    "summary": {
+      "label": "ยอดเงินของงานที่แสดง",
+      "booked": "ยอดจอง",
+      "collected": "รับแล้ว",
+      "remaining": "คงค้าง",
+      "pending": "รอตรวจสอบ"
     }
   }
 }

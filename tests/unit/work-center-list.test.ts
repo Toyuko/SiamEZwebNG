@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Prisma } from "@prisma/client";
 import {
   defaultSortDir,
+  deriveDepositState,
   derivePaymentDisplay,
   deriveWorkStage,
   formatWorkDateTime,
@@ -98,7 +99,9 @@ describe("work stage is separate from payment", () => {
         userPhone: null,
         serviceName: "Driver's License",
         invoiceAmount: 700000,
+        depositAmount: null,
         paidSatang: BigInt(0),
+        pendingSatang: BigInt(0),
         staffId: null,
         staffName: null,
         staffEmail: null,
@@ -284,5 +287,40 @@ describe("dates are shown in Asia/Bangkok", () => {
 
   it("uses Gregorian years in Thai", () => {
     expect(formatWorkDateTime("2025-11-30T03:00:00.000Z", { now: NOW, locale: "th" })).toContain("2025");
+  });
+});
+
+describe("booking amounts: deposit, paid, remaining", () => {
+  it("shows a deposit as due until payments cover it, then as paid", () => {
+    const base = { status: "awaiting_payment" as const, depositSatang: 300000 };
+    expect(deriveDepositState({ ...base, paidSatang: 0, dueSatang: 1000000 })).toBe("due");
+    expect(deriveDepositState({ ...base, paidSatang: 300000, dueSatang: 700000 })).toBe("paid");
+  });
+
+  it("hides the deposit when none is set, the job is cancelled, or it is fully paid", () => {
+    expect(
+      deriveDepositState({ status: "awaiting_payment", depositSatang: null, paidSatang: 0, dueSatang: 5 })
+    ).toBe("none");
+    expect(
+      deriveDepositState({ status: "cancelled", depositSatang: 300000, paidSatang: 0, dueSatang: 0 })
+    ).toBe("none");
+    expect(
+      deriveDepositState({ status: "completed", depositSatang: 300000, paidSatang: 1000000, dueSatang: 0 })
+    ).toBe("none");
+  });
+
+  it("list query reads the deposit and customer-submitted payments", () => {
+    const q = text(listSql(parseWorkCenterQuery({}), NOW));
+    expect(q).toContain('inv.deposit_amount AS "depositAmount"');
+    expect(q).toContain("p.status = 'submitted'");
+    expect(q).toContain('"pendingSatang"');
+  });
+
+  it("totals leave cancelled work out and follow the current tab", () => {
+    const q = text(tabCountsSql(parseWorkCenterQuery({ tab: "in_progress" }), NOW));
+    for (const col of ["bookedSatang", "collectedSatang", "outstandingSatang", "pendingSatang"]) {
+      expect(q).toContain(`"${col}"`);
+    }
+    expect(q).toMatch(/NOT IN/);
   });
 });
