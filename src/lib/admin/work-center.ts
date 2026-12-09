@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { CASE_STATUS_LABELS } from "@/lib/domain/case-status";
 
 /** Work Center search waits this long after the last keystroke before querying. */
-export const WORK_CENTER_SEARCH_DEBOUNCE_MS = 200;
+export const WORK_CENTER_SEARCH_DEBOUNCE_MS = 300;
 
 export const WORK_CENTER_PAGE_SIZES = [25, 50, 100] as const;
 export type WorkCenterPageSize = (typeof WORK_CENTER_PAGE_SIZES)[number];
@@ -20,36 +20,79 @@ export function normalizePageSize(value: unknown): WorkCenterPageSize {
   return 25;
 }
 
+/** Payment filter. "outstanding" = money still due on a live job (unpaid or partial, priced). */
+export type WorkCenterPaymentFilter = "unpaid" | "partial" | "paid" | "outstanding" | "all";
+const PAYMENT_FILTERS: WorkCenterPaymentFilter[] = ["unpaid", "partial", "paid", "outstanding"];
+
+export const WORK_CENTER_SORTS = [
+  "updated",
+  "created",
+  "scheduled",
+  "caseNumber",
+  "customer",
+  "service",
+  "due",
+] as const;
+export type WorkCenterSort = (typeof WORK_CENTER_SORTS)[number];
+export type WorkCenterSortDir = "asc" | "desc";
+
+/** Direction a column sorts in when first clicked. Dates and money start newest/largest first. */
+export function defaultSortDir(sort: WorkCenterSort): WorkCenterSortDir {
+  return sort === "updated" || sort === "created" || sort === "due" ? "desc" : "asc";
+}
+
+export function isWorkCenterSort(value: unknown): value is WorkCenterSort {
+  return typeof value === "string" && (WORK_CENTER_SORTS as readonly string[]).includes(value);
+}
+
 export type WorkCenterQuery = {
   tab: WorkCenterTab;
   search: string;
   staffId: string;
   serviceId: string;
-  paymentStatus: "unpaid" | "partial" | "paid" | "all";
+  paymentStatus: WorkCenterPaymentFilter;
+  /** Quick filter: only live work with nobody assigned. */
+  assigned: "all" | "unassigned";
   source: string;
   dateFrom: string;
   dateTo: string;
+  sort: WorkCenterSort;
+  dir: WorkCenterSortDir;
   page: number;
   pageSize: WorkCenterPageSize;
 };
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Parse untrusted URL / API params into a safe, fully-defaulted query. */
 export function parseWorkCenterQuery(
   params: Record<string, string | undefined | null>
 ): WorkCenterQuery {
   const payment = params.paymentStatus ?? undefined;
-  const paymentStatus =
-    payment === "unpaid" || payment === "partial" || payment === "paid" ? payment : "all";
+  const paymentStatus = PAYMENT_FILTERS.includes(payment as WorkCenterPaymentFilter)
+    ? (payment as WorkCenterPaymentFilter)
+    : "all";
   const tab = params.tab ?? undefined;
+  const sort: WorkCenterSort = isWorkCenterSort(params.sort) ? params.sort : "updated";
+  const dir: WorkCenterSortDir =
+    params.dir === "asc" || params.dir === "desc" ? params.dir : defaultSortDir(sort);
+  const id = (value: string | undefined | null) =>
+    value && value !== "all" && ID_RE.test(value) ? value : "all";
+  const page = Math.floor(Number(params.page));
   return {
     tab: isWorkCenterTab(tab) ? tab : "all",
     search: (params.search ?? "").trim().slice(0, 80),
-    staffId: params.staffId && params.staffId !== "all" ? params.staffId : "all",
-    serviceId: params.serviceId && params.serviceId !== "all" ? params.serviceId : "all",
+    staffId: id(params.staffId),
+    serviceId: id(params.serviceId),
     paymentStatus,
-    source: params.source && params.source !== "all" ? params.source : "all",
-    dateFrom: params.dateFrom ?? "",
-    dateTo: params.dateTo ?? "",
-    page: Math.max(1, Number(params.page) || 1),
+    assigned: params.assigned === "unassigned" ? "unassigned" : "all",
+    source: params.source && params.source !== "all" ? params.source.slice(0, 40) : "all",
+    dateFrom: params.dateFrom && DATE_RE.test(params.dateFrom) ? params.dateFrom : "",
+    dateTo: params.dateTo && DATE_RE.test(params.dateTo) ? params.dateTo : "",
+    sort,
+    dir,
+    page: Number.isFinite(page) && page > 1 ? Math.min(page, 10_000) : 1,
     pageSize: normalizePageSize(params.pageSize),
   };
 }
@@ -62,15 +105,18 @@ export function serializeWorkCenterQuery(query: WorkCenterQuery): string {
   if (query.staffId !== "all") params.set("staffId", query.staffId);
   if (query.serviceId !== "all") params.set("serviceId", query.serviceId);
   if (query.paymentStatus !== "all") params.set("paymentStatus", query.paymentStatus);
+  if (query.assigned !== "all") params.set("assigned", query.assigned);
   if (query.source !== "all") params.set("source", query.source);
   if (query.dateFrom) params.set("dateFrom", query.dateFrom);
   if (query.dateTo) params.set("dateTo", query.dateTo);
+  if (query.sort !== "updated") params.set("sort", query.sort);
+  if (query.dir !== defaultSortDir(query.sort)) params.set("dir", query.dir);
   if (query.page > 1) params.set("page", String(query.page));
   if (query.pageSize !== 25) params.set("pageSize", String(query.pageSize));
   return params.toString();
 }
 
-/** Case fields the Work Center search box and global search both need. */
+/** Prisma form of the Work Center search fields. The list itself uses `searchCondition` (SQL). */
 export function workCenterSearchOr(term: string): Prisma.CaseWhereInput[] {
   const q = term.trim().slice(0, 80);
   if (!q) return [];
@@ -128,29 +174,36 @@ export const WORK_CENTER_TABS: { id: WorkCenterTab; label: string }[] = [
   { id: "cancelled", label: "Cancelled" },
 ];
 
-const CLOSED: CaseStatus[] = ["completed", "cancelled", "refunded"];
+export type WorkCenterTabCounts = Record<WorkCenterTab, number>;
 
-const AWAITING_PAYMENT: CaseStatus[] = [
+export const CLOSED: CaseStatus[] = ["completed", "cancelled", "refunded"];
+
+export const AWAITING_PAYMENT: CaseStatus[] = [
   "awaiting_payment",
   "awaiting_initial_payment",
   "milestone_due",
 ];
 
-const AWAITING_CUSTOMER: CaseStatus[] = [
+export const AWAITING_CUSTOMER: CaseStatus[] = [
   "pending_docs",
   "quoted",
   "custom_quote_required",
   "under_review",
 ];
 
-const IN_PROGRESS: CaseStatus[] = [
+export const IN_PROGRESS: CaseStatus[] = [
   "in_progress",
   "confirmed",
   "paid",
   "initial_payment_paid",
 ];
 
-const NEEDS_ACTION_STATUSES: CaseStatus[] = [
+export const CANCELLED: CaseStatus[] = ["cancelled", "refunded"];
+
+/** Statuses where a booked job is moving (paid or confirmed) and should have an appointment. */
+export const SCHEDULABLE: CaseStatus[] = ["paid", "confirmed", "in_progress", "initial_payment_paid"];
+
+export const NEEDS_ACTION_STATUSES: CaseStatus[] = [
   "new",
   "under_review",
   "pending_docs",
@@ -166,7 +219,10 @@ export function isWorkCenterTab(value: string | undefined): value is WorkCenterT
   return WORK_CENTER_TABS.some((tab) => tab.id === value);
 }
 
-/** Map a Work Center tab to a Prisma Case where clause (plus optional needs-action ORs). */
+/**
+ * Map a Work Center tab to a Prisma Case where clause (used by dashboard counts).
+ * The list uses the SQL twin in `data-access/work-center-sql.ts`; keep both in step.
+ */
 export function workCenterTabWhere(
   tab: WorkCenterTab,
   now = new Date()
@@ -183,7 +239,7 @@ export function workCenterTabWhere(
     case "completed":
       return { status: "completed" };
     case "cancelled":
-      return { status: { in: ["cancelled", "refunded"] } };
+      return { status: { in: CANCELLED } };
     case "needs_action":
       return {
         OR: [
@@ -196,7 +252,7 @@ export function workCenterTabWhere(
           },
           {
             AND: [
-              { status: { in: ["paid", "confirmed", "in_progress", "initial_payment_paid"] } },
+              { status: { in: SCHEDULABLE } },
               { scheduledAt: null },
             ],
           },
@@ -264,10 +320,7 @@ export function deriveWorkActions(input: ActionInput): WorkActionHint[] {
     }
   }
 
-  if (
-    ["paid", "confirmed", "in_progress", "initial_payment_paid"].includes(input.status) &&
-    !scheduled
-  ) {
+  if (SCHEDULABLE.includes(input.status) && !scheduled) {
     actions.push({
       code: "schedule",
       label: "Appointment not scheduled",
@@ -307,14 +360,128 @@ export function deriveWorkActions(input: ActionInput): WorkActionHint[] {
   });
 }
 
+/**
+ * Workflow stage shown in the Status column. Payment lives in its own column, so
+ * "paid" / "initial_payment_paid" never appear here: a paid job is either waiting to be
+ * scheduled, scheduled, or in progress. The raw case status stays available as a tooltip.
+ */
+export type WorkStage =
+  | "review"
+  | "awaiting_customer"
+  | "awaiting_payment"
+  | "to_schedule"
+  | "scheduled"
+  | "in_progress"
+  | "refund_pending"
+  | "completed"
+  | "cancelled";
+
+export function deriveWorkStage(status: CaseStatus, scheduledAt: Date | string | null): WorkStage {
+  switch (status) {
+    case "new":
+    case "under_review":
+      return "review";
+    case "pending_docs":
+    case "quoted":
+    case "custom_quote_required":
+      return "awaiting_customer";
+    case "awaiting_payment":
+    case "awaiting_initial_payment":
+    case "milestone_due":
+      return "awaiting_payment";
+    case "refund_pending":
+      return "refund_pending";
+    case "completed":
+      return "completed";
+    case "cancelled":
+    case "refunded":
+      return "cancelled";
+    case "in_progress":
+      return scheduledAt ? "in_progress" : "to_schedule";
+    case "paid":
+    case "initial_payment_paid":
+    case "confirmed":
+      return scheduledAt ? "scheduled" : "to_schedule";
+    default:
+      return "review";
+  }
+}
+
+export type WorkTone = "green" | "yellow" | "blue" | "red" | "grey";
+
+export const WORK_STAGE_TONE: Record<WorkStage, WorkTone> = {
+  review: "yellow",
+  awaiting_customer: "yellow",
+  awaiting_payment: "yellow",
+  to_schedule: "blue",
+  scheduled: "blue",
+  in_progress: "blue",
+  refund_pending: "red",
+  completed: "green",
+  cancelled: "grey",
+};
+
+/** What the Payment column shows. "void" = cancelled with nothing paid; "not_billed" = no price yet. */
+export type PaymentDisplay = "paid" | "partial" | "unpaid" | "not_billed" | "void";
+
+export function derivePaymentDisplay(input: {
+  status: CaseStatus;
+  totalSatang: number;
+  paidSatang: number;
+}): { state: PaymentDisplay; dueSatang: number } {
+  const cancelled = CANCELLED.includes(input.status);
+  const paid = Math.max(0, input.paidSatang);
+  const total = Math.max(0, input.totalSatang);
+  if (cancelled) {
+    // Nothing is chased on a cancelled job, so never show an amount due.
+    if (paid <= 0) return { state: "void", dueSatang: 0 };
+    return { state: total > 0 && paid < total ? "partial" : "paid", dueSatang: 0 };
+  }
+  if (total <= 0 && paid <= 0) return { state: "not_billed", dueSatang: 0 };
+  if (paid <= 0) return { state: "unpaid", dueSatang: total };
+  if (total > 0 && paid < total) return { state: "partial", dueSatang: total - paid };
+  return { state: "paid", dueSatang: 0 };
+}
+
+const BANGKOK = "Asia/Bangkok";
+
+function bangkokYear(date: Date): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: BANGKOK, year: "numeric" }).format(date)
+  );
+}
+
+/**
+ * Short Asia/Bangkok date-time for list cells, e.g. "09 Dec, 17:20".
+ * Adds the year when it differs from the current Bangkok year. Always Gregorian so the
+ * year matches Work IDs (SE-2026-…). Same output on server and client (no hydration drift).
+ */
+export function formatWorkDateTime(
+  iso: string | Date,
+  options: { locale?: string; now?: Date } = {}
+): string {
+  const date = typeof iso === "string" ? new Date(iso) : iso;
+  if (Number.isNaN(date.getTime())) return "—";
+  const now = options.now ?? new Date();
+  const showYear = bangkokYear(date) !== bangkokYear(now);
+  const locale = options.locale === "th" ? "th-TH-u-ca-gregory" : "en-GB";
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: BANGKOK,
+    day: "2-digit",
+    month: "short",
+    ...(showYear ? { year: "numeric" as const } : {}),
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+}
+
 export function workStatusLabel(status: CaseStatus, locale: "en" | "th" = "en"): string {
   return CASE_STATUS_LABELS[status]?.[locale] ?? status;
 }
 
 /** Accessible badge tone for Work Center status chips. */
-export function workStatusTone(
-  status: CaseStatus
-): "green" | "yellow" | "blue" | "red" | "grey" {
+export function workStatusTone(status: CaseStatus): WorkTone {
   if (status === "completed" || status === "paid" || status === "initial_payment_paid") {
     return "green";
   }
@@ -339,10 +506,7 @@ export function workStatusTone(
   return "blue";
 }
 
-export const WORK_STATUS_TONE_CLASS: Record<
-  ReturnType<typeof workStatusTone>,
-  string
-> = {
+export const WORK_STATUS_TONE_CLASS: Record<WorkTone, string> = {
   green: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200",
   yellow: "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200",
   blue: "bg-sky-100 text-sky-900 dark:bg-sky-900/40 dark:text-sky-200",
@@ -350,8 +514,10 @@ export const WORK_STATUS_TONE_CLASS: Record<
   grey: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
 };
 
-export const PAYMENT_TONE_CLASS: Record<string, string> = {
+export const PAYMENT_TONE_CLASS: Record<PaymentDisplay, string> = {
   paid: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200",
   partial: "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200",
-  unpaid: "bg-yellow-100 text-yellow-900 dark:bg-yellow-900/40 dark:text-yellow-200",
+  unpaid: "bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-200",
+  not_billed: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  void: "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
 };

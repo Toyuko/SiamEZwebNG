@@ -1,14 +1,7 @@
-import type { WorkCenterItem } from "@/data-access/work-center";
-import type { WorkCenterTab } from "@/lib/admin/work-center";
+import type { WorkCenterListResult } from "@/data-access/work-center";
 
-export type WorkCenterListResponse = {
-  items: WorkCenterItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-  tab: WorkCenterTab;
-};
+/** Same shape as the list API response. */
+export type WorkCenterListResponse = WorkCenterListResult;
 
 const cache = new Map<string, { at: number; data: WorkCenterListResponse }>();
 

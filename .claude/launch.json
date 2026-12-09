@@ -6,6 +6,18 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "web-localdb",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000,
+      "env": {
+        "DATABASE_URL": "postgresql://postgres:postgres@localhost:5432/siamez?schema=public",
+        "DIRECT_URL": "postgresql://postgres:postgres@localhost:5432/siamez?schema=public",
+        "BYPASS_ADMIN_AUTH": "true",
+        "ADMIN_PERF_LOG": "verbose"
+      }
     }
   ]
 }
