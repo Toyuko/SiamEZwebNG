@@ -56,6 +56,9 @@ export function AdminChrome({
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const title = useMemo(() => sectionTitle(pathname), [pathname]);
+  // The calendar has its own "+ New" menu, so the header's Calendar / New Job
+  // buttons would only duplicate it there.
+  const onCalendar = /^\/admin\/calendar(\/|$)/.test(pathname);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -110,23 +113,27 @@ export function AdminChrome({
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" aria-hidden />
             </Link>
 
-            <Link
-              href="/admin/calendar"
-              className="hidden h-10 items-center gap-1.5 rounded-xl border border-[#DCE6F5] px-3 text-sm font-semibold text-siam-ink transition-colors hover:border-siam-blue/30 hover:bg-siam-surface sm:inline-flex"
-            >
-              <CalendarDays className="h-4 w-4 text-siam-blue" aria-hidden />
-              Calendar
-            </Link>
+            {onCalendar ? null : (
+              <>
+                <Link
+                  href="/admin/calendar"
+                  className="hidden h-10 items-center gap-1.5 rounded-xl border border-[#DCE6F5] px-3 text-sm font-semibold text-siam-ink transition-colors hover:border-siam-blue/30 hover:bg-siam-surface sm:inline-flex"
+                >
+                  <CalendarDays className="h-4 w-4 text-siam-blue" aria-hidden />
+                  Calendar
+                </Link>
 
-            <Link
-              href="/admin/jobs/new"
-              prefetch
-              className="inline-flex h-10 items-center gap-1 rounded-xl bg-siam-yellow px-3 text-sm font-bold text-siam-navy shadow-soft transition-opacity duration-premium hover:opacity-90"
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">New Job</span>
-              <span className="sm:hidden">Job</span>
-            </Link>
+                <Link
+                  href="/admin/jobs/new"
+                  prefetch
+                  className="inline-flex h-10 items-center gap-1 rounded-xl bg-siam-yellow px-3 text-sm font-bold text-siam-navy shadow-soft transition-opacity duration-premium hover:opacity-90"
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
+                  <span className="hidden sm:inline">New Job</span>
+                  <span className="sm:hidden">Job</span>
+                </Link>
+              </>
+            )}
 
             <Link
               href="/"
