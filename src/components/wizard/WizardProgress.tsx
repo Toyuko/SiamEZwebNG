@@ -31,12 +31,12 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
           <p className="text-sm font-semibold text-siam-ink">
             {current?.label ?? t("bookingFallback")}
           </p>
-          <p className="text-xs font-medium text-[#64748B]">
+          <p className="text-xs font-medium text-siam-ink-subtle">
             {stepText}
           </p>
         </div>
         <div
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#DCE6F5]"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-siam-line"
           role="progressbar"
           aria-valuenow={stageIndex + 1}
           aria-valuemin={1}
@@ -67,7 +67,7 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
                     isCompleted && "bg-siam-blue text-white",
                     isCurrent && "bg-siam-blue text-white ring-4 ring-siam-blue/15",
-                    !isCompleted && !isCurrent && "bg-[#DCE6F5] text-[#64748B]"
+                    !isCompleted && !isCurrent && "bg-siam-line text-siam-ink-subtle"
                   )}
                   aria-hidden
                 >
@@ -76,7 +76,7 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
                 <span
                   className={cn(
                     "truncate text-xs font-semibold md:text-sm",
-                    isCurrent || isCompleted ? "text-siam-ink" : "text-[#64748B]"
+                    isCurrent || isCompleted ? "text-siam-ink" : "text-siam-ink-subtle"
                   )}
                 >
                   {stage.label}
@@ -86,7 +86,7 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
                 <div
                   className={cn(
                     "mx-1 h-0.5 min-w-[0.75rem] flex-1 rounded-full",
-                    index < stageIndex ? "bg-siam-blue" : "bg-[#DCE6F5]"
+                    index < stageIndex ? "bg-siam-blue" : "bg-siam-line"
                   )}
                   aria-hidden
                 />

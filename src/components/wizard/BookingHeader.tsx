@@ -24,7 +24,7 @@ export function BookingHeader({ serviceSlug, serviceName, dirty }: BookingHeader
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#DCE6F5] bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-siam-line bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           <Image
@@ -39,7 +39,7 @@ export function BookingHeader({ serviceSlug, serviceName, dirty }: BookingHeader
             <p className="truncate text-sm font-bold tracking-tight text-siam-navy sm:text-base">
               {site.name}
             </p>
-            <p className="truncate text-[11px] text-[#64748B] sm:text-xs">
+            <p className="truncate text-[11px] text-siam-ink-subtle sm:text-xs">
               {t("headerLabel", { service: serviceName })}
             </p>
           </div>
@@ -49,7 +49,7 @@ export function BookingHeader({ serviceSlug, serviceName, dirty }: BookingHeader
           <a
             href={`mailto:${site.email}`}
             aria-label={t("helpLabel")}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium text-[#64748B] transition-colors hover:bg-siam-surface hover:text-siam-blue sm:px-3 sm:text-sm"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium text-siam-ink-subtle transition-colors hover:bg-siam-surface hover:text-siam-blue sm:px-3 sm:text-sm"
           >
             <HelpCircle className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">{t("help")}</span>

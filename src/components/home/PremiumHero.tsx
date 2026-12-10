@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { site } from "@/config/site";
 import {
@@ -86,20 +86,16 @@ export function PremiumHero({
                 <ArrowRight className="h-5 w-5" aria-hidden />
               </Link>
             </Button>
-            {secondaryCta.external ? (
-              <a
-                href={secondaryCta.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-14 items-center justify-center gap-2 rounded-siam-md border-2 border-white/40 bg-white/10 px-6 text-base font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-              >
-                {secondaryCta.label}
-              </a>
-            ) : (
-              <Button asChild variant="outline" size="xl" className="border-white text-white hover:bg-white/10">
+            <Button asChild variant="secondaryOnDark" size="xl">
+              {secondaryCta.external ? (
+                <a href={secondaryCta.href} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-5 w-5" aria-hidden />
+                  {secondaryCta.label}
+                </a>
+              ) : (
                 <Link href={secondaryCta.href}>{secondaryCta.label}</Link>
-              </Button>
-            )}
+              )}
+            </Button>
           </div>
 
           <p className="mt-4 text-xs text-white/60">{site.name} · {site.tagline}</p>

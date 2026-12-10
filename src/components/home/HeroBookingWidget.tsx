@@ -148,9 +148,10 @@ export function HeroBookingWidget({
         </p>
       ) : null}
 
+      {/* Brand blue, not yellow: the hero already has its one primary (yellow) CTA. */}
       <Button
         type="button"
-        variant="primary"
+        variant="default"
         size="lg"
         className="w-full"
         onClick={onContinue}

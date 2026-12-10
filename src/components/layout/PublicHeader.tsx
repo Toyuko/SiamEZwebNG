@@ -165,10 +165,24 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
     setOpen(false);
   }, [pathname]);
 
+  // Language switch keeps the current page *and* its query (filters, search, tabs).
+  // Read from window rather than useSearchParams(): that hook would opt every
+  // statically generated public page out of SSR up to the nearest Suspense boundary.
+  // Re-read on route change, when the mobile menu opens and when the desktop switcher
+  // is hovered/focused, so client-side filter changes (replaceState) are picked up.
+  const [query, setQuery] = useState<Record<string, string>>({});
+  const refreshQuery = useCallback(() => {
+    setQuery(Object.fromEntries(new URLSearchParams(window.location.search)));
+  }, []);
+  useEffect(() => {
+    refreshQuery();
+  }, [pathname, open, refreshQuery]);
+  const localeSwitchHref = Object.keys(query).length ? { pathname, query } : pathname;
+
   return (
     <header className="sticky top-0 z-50 w-full bg-siam-navy text-white shadow-soft">
       {/* Slim utility bar */}
-      <div className="hidden border-b border-white/10 bg-[#041248] sm:block">
+      <div className="hidden border-b border-white/10 bg-siam-navy-deep sm:block">
         <div className="container mx-auto flex h-9 items-center justify-between gap-4 px-4 text-xs text-white/75">
           <p className="truncate">{t("topTagline")}</p>
           <div className="flex shrink-0 items-center gap-4">
@@ -269,13 +283,15 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
           <div
             role="group"
             aria-label={t("language")}
+            onPointerEnter={refreshQuery}
+            onFocus={refreshQuery}
             className="relative hidden items-center gap-0.5 rounded-full border border-white/15 bg-white/10 p-0.5 sm:flex"
           >
             <Languages className="ml-1.5 h-3.5 w-3.5 text-white/70" aria-hidden />
             {LOCALES.map((loc) => (
               <Link
                 key={loc.code}
-                href={pathname}
+                href={localeSwitchHref}
                 locale={loc.code}
                 hrefLang={loc.code}
                 aria-current={locale === loc.code ? "true" : undefined}
@@ -436,7 +452,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
             {LOCALES.map((loc) => (
               <Link
                 key={loc.code}
-                href={pathname}
+                href={localeSwitchHref}
                 locale={loc.code}
                 className={cn(
                   "flex min-h-11 flex-1 items-center justify-center rounded-lg py-2 text-center text-sm font-semibold",

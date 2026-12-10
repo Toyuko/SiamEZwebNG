@@ -10,6 +10,7 @@ import {
   TrackBookingPanel,
   HomeTestimonials,
   MobileBookBar,
+  MobileBookBarSpacer,
 } from "@/components/home";
 import { DisclaimerBanner } from "@/components/sections/DisclaimerBanner";
 import { CoverageSection } from "@/components/seo/CoverageSection";
@@ -193,7 +194,6 @@ export default async function HomePage({
             subtitle={t("featuredSubtitle")}
             viewAllLabel={tCommon("viewAllServices")}
             learnMoreLabel={tCommon("learnMoreLink")}
-            bookNowLabel={tServices("bookNow")}
             fromLabel={tServices("from")}
             services={featuredWithImages}
           />
@@ -232,7 +232,7 @@ export default async function HomePage({
         contactLabel={tCommon("contactUs")}
       />
 
-      <div className="h-16 md:hidden" aria-hidden />
+      <MobileBookBarSpacer />
       <MobileBookBar label={tHero("primaryCta")} />
     </>
   );

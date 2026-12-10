@@ -62,7 +62,7 @@ export function WizardField<T extends FieldValues>({
                 "flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm transition-colors",
                 rhf.value
                   ? "border-siam-blue bg-siam-blue/5 text-siam-ink"
-                  : "border-[#DCE6F5] bg-white text-siam-ink hover:border-siam-blue/40"
+                  : "border-siam-line bg-white text-siam-ink hover:border-siam-blue/40"
               )}
             >
               <input
@@ -72,12 +72,12 @@ export function WizardField<T extends FieldValues>({
                 onChange={(e) => rhf.onChange(e.target.checked)}
                 onBlur={rhf.onBlur}
                 ref={rhf.ref}
-                className="mt-1 h-4 w-4 rounded border-[#DCE6F5] text-siam-blue focus:ring-siam-blue"
+                className="mt-1 h-4 w-4 rounded border-siam-line text-siam-blue focus:ring-siam-blue"
               />
               <span>
                 <span className="font-medium">{field.label}</span>
                 {field.description ? (
-                  <span className="mt-0.5 block text-xs text-[#64748B]">
+                  <span className="mt-0.5 block text-xs text-siam-ink-subtle">
                     {field.description}
                   </span>
                 ) : null}
@@ -123,7 +123,7 @@ export function WizardField<T extends FieldValues>({
                         "flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm transition-colors",
                         isOn
                           ? "border-siam-blue bg-siam-blue/5 ring-1 ring-siam-blue/30"
-                          : "border-[#DCE6F5] bg-white hover:border-siam-blue/40"
+                          : "border-siam-line bg-white hover:border-siam-blue/40"
                       )}
                     >
                       <input
@@ -132,12 +132,12 @@ export function WizardField<T extends FieldValues>({
                         checked={isOn}
                         onChange={() => toggle(opt.value)}
                         onBlur={rhf.onBlur}
-                        className="mt-1 h-4 w-4 rounded border-[#DCE6F5] text-siam-blue focus:ring-siam-blue"
+                        className="mt-1 h-4 w-4 rounded border-siam-line text-siam-blue focus:ring-siam-blue"
                       />
                       <span>
                         <span className="font-medium text-siam-ink">{opt.label}</span>
                         {opt.description ? (
-                          <span className="mt-0.5 block text-xs text-[#64748B]">
+                          <span className="mt-0.5 block text-xs text-siam-ink-subtle">
                             {opt.description}
                           </span>
                         ) : null}
@@ -217,7 +217,7 @@ export function WizardField<T extends FieldValues>({
                           "min-h-12 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-siam-blue",
                           selected
                             ? "border-siam-blue bg-siam-blue text-white"
-                            : "border-[#DCE6F5] bg-white text-siam-ink hover:border-siam-blue/50"
+                            : "border-siam-line bg-white text-siam-ink hover:border-siam-blue/50"
                         )}
                       >
                         {opt.label}
@@ -252,7 +252,7 @@ export function WizardField<T extends FieldValues>({
                           "relative flex min-h-[4.5rem] flex-col items-start rounded-2xl border px-4 py-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-siam-blue",
                           selected
                             ? "border-siam-blue bg-siam-blue/5 shadow-sm ring-1 ring-siam-blue/25"
-                            : "border-[#DCE6F5] bg-white hover:border-siam-blue/40"
+                            : "border-siam-line bg-white hover:border-siam-blue/40"
                         )}
                       >
                         {selected ? (
@@ -264,7 +264,7 @@ export function WizardField<T extends FieldValues>({
                           {opt.label}
                         </span>
                         {opt.description ? (
-                          <span className="mt-1 text-xs leading-snug text-[#64748B]">
+                          <span className="mt-1 text-xs leading-snug text-siam-ink-subtle">
                             {opt.description}
                           </span>
                         ) : null}

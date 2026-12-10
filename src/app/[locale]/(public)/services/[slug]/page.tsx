@@ -25,6 +25,7 @@ import { ConversionBeacon } from "@/components/seo/ConversionBeacon";
 import { breadcrumbListJsonLd, serviceJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
 import { canonicalUrl } from "@/lib/seo/urls";
 import { site } from "@/config/site";
+import { MobileBookBar, MobileBookBarSpacer } from "@/components/home/MobileBookBar";
 
 type ServiceDetailContent = {
   subtitle: string;
@@ -1421,6 +1422,15 @@ export default async function ServiceDetailPage({
           </div>
         </div>
       </div>
+
+      {/* Mobile: keep Book + LINE in reach on the highest-intent pages. */}
+      <MobileBookBarSpacer />
+      <MobileBookBar
+        label={t("bookThisService")}
+        href={`/book/${serviceData.slug}`}
+        source="service"
+        slug={serviceData.slug}
+      />
     </>
   );
 }

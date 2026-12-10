@@ -725,18 +725,18 @@ function WizardEngineInner({
 
   const guestFooter =
     !userId && currentStep?.id === "details" ? (
-      <div className="rounded-2xl border border-[#DCE6F5] bg-siam-surface/50 p-4">
+      <div className="rounded-2xl border border-siam-line bg-siam-surface/50 p-4">
         <p className="mb-1 text-sm font-semibold text-siam-ink">
           Want to track your booking?
         </p>
-        <p className="mb-3 text-xs text-[#64748B]">
+        <p className="mb-3 text-xs text-siam-ink-subtle">
           Continue as guest, or create an account to upload documents and see invoices.
         </p>
         <div className="flex flex-wrap gap-2">
           <a href={loginHref} className="text-sm font-medium text-siam-blue hover:underline">
             Log in
           </a>
-          <span className="text-[#64748B]">·</span>
+          <span className="text-siam-ink-subtle">·</span>
           <a
             href={registerHref}
             className="text-sm font-medium text-siam-blue hover:underline"
@@ -784,7 +784,7 @@ function WizardEngineInner({
             <h1 className="text-xl font-bold tracking-tight text-siam-ink sm:text-2xl">
               Let&apos;s get your driver&apos;s license sorted
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-[#64748B]">
+            <p className="mt-1 max-w-2xl text-sm text-siam-ink-subtle">
               A few quick questions to get your quote.
             </p>
           </div>
@@ -796,7 +796,7 @@ function WizardEngineInner({
           </div>
         )}
 
-        <div className="mb-5 rounded-2xl border border-[#DCE6F5] bg-white/90 px-4 py-3 shadow-sm sm:px-5">
+        <div className="mb-5 rounded-2xl border border-siam-line bg-white/90 px-4 py-3 shadow-sm sm:px-5">
           <WizardProgress steps={visibleSteps} currentIndex={stepIndex} />
         </div>
 
@@ -804,7 +804,7 @@ function WizardEngineInner({
           <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-siam-blue/5 px-3 py-2 text-sm">
             <p className="text-siam-ink">
               <span className="font-semibold">Welcome back</span>
-              <span className="text-[#64748B]"> — your booking is saved.</span>
+              <span className="text-siam-ink-subtle"> — your booking is saved.</span>
             </p>
             <button
               type="button"
@@ -822,7 +822,7 @@ function WizardEngineInner({
             showSideSummary && "lg:grid-cols-[minmax(0,1fr)_17.5rem]"
           )}
         >
-          <div className="rounded-2xl border border-[#DCE6F5] bg-white p-4 shadow-sm sm:p-6">
+          <div className="rounded-2xl border border-siam-line bg-white p-4 shadow-sm sm:p-6">
             <WizardStepRenderer stepKey={currentStep.id}>
               {currentStep.type === "summary" ? (
                 <SummaryStep
@@ -962,7 +962,7 @@ function WizardEngineInner({
           ) : null}
         </div>
 
-        <p className="mt-6 text-center text-xs text-[#64748B]">
+        <p className="mt-6 text-center text-xs text-siam-ink-subtle">
           Need help?{" "}
           <a href={`mailto:${site.email}`} className="font-medium text-siam-blue hover:underline">
             Contact SiamEZ
@@ -971,7 +971,7 @@ function WizardEngineInner({
       </div>
 
       {/* Mobile sticky CTA */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#DCE6F5] bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-siam-line bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
         <div className="mx-auto flex max-w-5xl gap-2">
           <Button
             type="button"
@@ -994,7 +994,7 @@ function WizardEngineInner({
               {continueLabel}
             </Button>
           ) : (
-            <p className="flex flex-1 items-center justify-center text-xs text-[#64748B]">
+            <p className="flex flex-1 items-center justify-center text-xs text-siam-ink-subtle">
               Accept the quote above to continue
             </p>
           )}

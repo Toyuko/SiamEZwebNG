@@ -1,6 +1,7 @@
 import { Link } from "@/i18n/navigation";
 import { MapPin } from "lucide-react";
 import { site } from "@/config/site";
+import { Button } from "@/components/ui/button";
 
 type CoverageSectionProps = {
   title: string;
@@ -33,18 +34,12 @@ export function CoverageSection({
           </p>
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link
-            href="/services"
-            className="inline-flex h-11 items-center rounded-lg bg-siam-blue px-5 text-sm font-semibold text-white hover:bg-siam-blue-light"
-          >
-            {servicesLabel}
-          </Link>
-          <Link
-            href="/contact"
-            className="inline-flex h-11 items-center rounded-lg border border-gray-300 px-5 text-sm font-semibold text-gray-800 hover:bg-white dark:border-gray-600 dark:text-gray-100"
-          >
-            {contactLabel}
-          </Link>
+          <Button asChild variant="default" className="h-11 px-5">
+            <Link href="/services">{servicesLabel}</Link>
+          </Button>
+          <Button asChild variant="outline" className="h-11 px-5">
+            <Link href="/contact">{contactLabel}</Link>
+          </Button>
         </div>
       </div>
     </section>
