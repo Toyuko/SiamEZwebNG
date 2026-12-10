@@ -1005,7 +1005,7 @@ export default async function ServiceDetailPage({
     notFound();
   }
   
-  const [service, t, tCommon, tDriverLicense, tEventPlanning, tSeo] = await Promise.all([
+  const [service, t, tCommon, tDriverLicense, tEventPlanning, tSeo, tNav] = await Promise.all([
     getServiceBySlug(slug).catch(() => null),
     getTranslations("services"),
     getTranslations("common"),
@@ -1016,7 +1016,11 @@ export default async function ServiceDetailPage({
       ? getTranslations({ locale, namespace: "eventPlanningVenuePage" })
       : Promise.resolve(null),
     getTranslations("seo"),
+    getTranslations("nav"),
   ]);
+  // Breadcrumb label for /services: the short nav label ("Services"), not the
+  // services page hero headline that `services.title` holds.
+  const servicesCrumb = tNav("services");
 
   const content: ServiceDetailContent = tEventPlanning
     ? buildEventPlanningServiceContent(tEventPlanning)
@@ -1048,7 +1052,7 @@ export default async function ServiceDetailPage({
   // Breadcrumbs
   const breadcrumbs = [
     { label: tCommon("home") || "Home", href: "/" },
-    { label: t("title") || "Services", href: "/services" },
+    { label: servicesCrumb, href: "/services" },
     { label: displayName, href: `/services/${slug}` },
   ];
 
@@ -1141,7 +1145,7 @@ export default async function ServiceDetailPage({
           }),
           breadcrumbListJsonLd([
             { name: tCommon("home") || "Home", url: canonicalUrl(locale, "") },
-            { name: t("title") || "Services", url: canonicalUrl(locale, "/services") },
+            { name: servicesCrumb, url: canonicalUrl(locale, "/services") },
             { name: displayName, url: pageUrl },
           ]),
         ]}

@@ -54,6 +54,7 @@ export function organizationJsonLd(): JsonLd {
     email: site.email,
     telephone: site.phone,
     description: site.tagline,
+    logo: `${origin()}/images/logo.png`,
     address: postalAddress(),
     sameAs: [
       site.social.facebook,

@@ -3,6 +3,7 @@ import en from "../../messages/en.json";
 import th from "../../messages/th.json";
 import { serviceSlugs } from "@/config/services";
 import { serviceSeoBySlug } from "@/lib/seo/service-seo";
+import { organizationJsonLd } from "@/lib/seo/jsonld";
 import { buildPageMetadata, clampDescription, indexRobots, noindexRobots } from "@/lib/seo/metadata";
 
 /** Code points, so Thai combining marks count the way the length guideline was set. */
@@ -96,6 +97,14 @@ describe("clampDescription", () => {
     expect(out.endsWith("…")).toBe(true);
     expect(out).not.toMatch(/\s…$/);
     expect(long.startsWith(out.slice(0, -1))).toBe(true);
+  });
+});
+
+describe("Organization JSON-LD", () => {
+  it("has a logo and the site's social profiles as sameAs", () => {
+    const org = organizationJsonLd();
+    expect(String(org.logo)).toMatch(/\/images\/logo\.png$/);
+    expect(org.sameAs).toEqual(expect.arrayContaining([expect.stringContaining("facebook.com")]));
   });
 });
 
