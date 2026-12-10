@@ -22,6 +22,9 @@ export default [
       ".vercel/**",
       "next-env.d.ts",
       "public/**",
+      // Claude Code agent worktrees: full repo copies (incl. their .next/) that
+      // otherwise add ~37k errors to `npm run lint`.
+      ".claude/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

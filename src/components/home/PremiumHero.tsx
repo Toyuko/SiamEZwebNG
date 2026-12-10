@@ -41,10 +41,11 @@ export function PremiumHero({
 }: PremiumHeroProps) {
   return (
     <section className="relative overflow-hidden bg-hero-gradient text-white">
-      {/* Soft atmosphere — single optimized image, no multi-slide LCP hit */}
+      {/* Soft atmosphere — single decorative image (LCP). images.unoptimized is on, so
+          serve a pre-encoded WebP (61 KB vs 177 KB PNG) rather than the original. */}
       <div className="pointer-events-none absolute inset-0">
         <Image
-          src="/images/gallery/hero-home/hero-01.png"
+          src="/images/gallery/hero-home/hero-01-768.webp"
           alt=""
           fill
           priority
