@@ -24,7 +24,6 @@ export async function generateMetadata({
     path: "/services",
     title: t("metaTitle"),
     description: t("metaDescription"),
-    keywords: t("metaKeywords"),
   });
 }
 

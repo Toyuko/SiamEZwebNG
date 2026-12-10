@@ -11,15 +11,6 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: `${defaultTitle} | ${site.name}`, template: "%s | SiamEZ" },
   description: defaultDescription,
-  keywords: [
-    "SiamEZ",
-    "Thailand services",
-    "Thai driver's license",
-    "marriage registration Thailand",
-    "translation legalization Thailand",
-    "vehicle registration Thailand",
-    "expats in Thailand",
-  ],
   robots: indexRobots,
   openGraph: {
     title: `${defaultTitle} | ${site.name}`,

@@ -17,7 +17,7 @@ import { buildEventPlanningServiceContent } from "@/lib/event-planning-service";
 import { EventPlanningVenueSections } from "@/components/sections/EventPlanningVenueSections";
 import { RedDoorVenueGallery } from "@/components/sections/RedDoorVenueGallery";
 import { PublicImage } from "@/components/ui/public-image";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildPageMetadata, clampDescription } from "@/lib/seo/metadata";
 import { getServiceSeo } from "@/lib/seo/service-seo";
 import { JsonLdScript } from "@/components/seo/JsonLd";
 import { ServicePageExtras } from "@/components/seo/ServicePageExtras";
@@ -117,7 +117,7 @@ export async function generateMetadata({
     locale,
     path: `/services/${slug}`,
     title: service.name,
-    description: service.shortDescription ?? service.description.slice(0, 160),
+    description: clampDescription(service.shortDescription ?? service.description),
     ogImage: poster,
   });
 }

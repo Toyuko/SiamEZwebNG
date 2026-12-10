@@ -479,7 +479,7 @@
     "ctaTitle": "Ready to get started?",
     "ctaSubtitle": "Book a service or ask SiamEZ Concierge what you need.",
     "metaTitle": "Making Life in Thailand EZ",
-    "metaDescription": "SiamEZ helps foreigners and residents in Thailand with driver's licenses, marriage registration, certified translation, vehicle registration, visas, cars, and property. Book online in minutes.",
+    "metaDescription": "SiamEZ helps foreigners in Thailand with driver's licenses, marriage registration, certified translation, vehicle registration, visas and property. Book online.",
     "categories": {
       "driverLicense": "Driver's License",
       "vehicleServices": "Vehicle Services",
@@ -575,8 +575,8 @@
   "about": {
     "title": "About SiamEZ",
     "description": "Professional help for government documents, vehicles, property, and everyday services in Thailand.",
-    "metaTitle": "About",
-    "metaDescription": "SiamEZ Professional Services Co., Ltd. helps foreigners and residents in Thailand with driver's licenses, marriage registration, translation, vehicles, and more from our Bangkok office.",
+    "metaTitle": "About SiamEZ: Thailand Services for Foreigners",
+    "metaDescription": "SiamEZ Professional Services Co., Ltd. helps foreigners in Thailand with driver's licenses, marriage registration, translation and vehicles from Bangkok.",
     "whatWeDoTitle": "What SiamEZ does",
     "whatWeDoBody": "SiamEZ is an independent professional services company. We help customers complete Thai government and everyday processes — from driver's licenses and marriage registration to certified translation, vehicle paperwork, visas, construction, real estate, and transport. We are not connected to or endorsed by the Thai government. Book online, request a quote, or talk to the AI Concierge."
   },
@@ -603,8 +603,8 @@
   "gallery": {
     "title": "Our Work Gallery",
     "description": "See our successful projects and satisfied clients",
-    "metaTitle": "Photo Gallery",
-    "metaDescription": "Browse our work gallery – successful projects and satisfied clients.",
+    "metaTitle": "Photo Gallery: Our Work in Thailand",
+    "metaDescription": "See SiamEZ at work: photos of successful projects and satisfied clients across our driver's license, vehicle, translation and other services in Thailand.",
     "categories": {
       "all": "All",
       "marriageRegistration": "Marriage Registration",
@@ -623,8 +623,8 @@
   "contact": {
     "title": "Get In Touch",
     "description": "Ready to get started? Contact us today!",
-    "metaTitle": "Contact",
-    "metaDescription": "Get in touch with SiamEZ for professional services in Thailand.",
+    "metaTitle": "Contact SiamEZ: LINE, Phone & Bangkok Office",
+    "metaDescription": "Contact SiamEZ on LINE @siamez, by phone or email, or visit our office at 66 Tower, Bang Na, Bangkok. Bilingual help with services for foreigners in Thailand.",
     "emailUs": "Email Us",
     "callUs": "Call Us",
     "lineOfficial": "LINE Official",
@@ -652,8 +652,8 @@
   "services": {
     "title": "Professional Solutions for Your Life in Thailand",
     "description": "Comprehensive administrative and concierge services tailored for expatriates and businesses. Simple, efficient, and reliable.",
-    "metaTitle": "Services Directory",
-    "metaDescription": "Browse and book SiamEZ services in Thailand: driver's license, vehicle registration, visas, translations, police clearance, and more. Bilingual support via LINE @siamez.",
+    "metaTitle": "Services for Foreigners in Thailand",
+    "metaDescription": "Browse and book SiamEZ services in Thailand: driver's license, vehicle registration, visas, translation, police clearance and more. Bilingual help on LINE.",
     "metaKeywords": "Thailand services, expat services Bangkok, driver's license Thailand, visa services, translation services, SiamEZ",
     "from": "From",
     "serviceMetaTitle": "Service",
@@ -843,7 +843,7 @@
     }
   },
   "driverLicensePage": {
-    "metaDescription": "Get your Thai driving license under 2026 DLT rules: conversion, renewal, new car/bike, and IDP. Exam prep and bilingual coordinators in Bangkok.",
+    "metaDescription": "Get your Thai driving license under 2026 DLT rules: conversion, renewal, new car or bike license and IDP. Exam prep and bilingual coordinators in Bangkok.",
     "heroBadge": "Ready under the 2026 DLT rules",
     "subtitle": "Appointments, group packages, and exam preparation — all handled by our bilingual team. We turn DLT requirements into a clear checklist and walk you through every step.",
     "overview": "Whether you are converting a foreign license, renewing, applying new for car or motorcycle, or need an International Driving Permit (IDP), SiamEZ coordinates schools, documents, and DLT appointments. We stay current with 2026 rules on health certificates, proof of address, and theory exam content so you avoid surprises at the office.",
@@ -1044,7 +1044,7 @@
     "legacyWizardOutro": "— packages and add-ons match what you see here."
   },
   "eventPlanningVenuePage": {
-    "metaDescription": "Bespoke event planning and exclusive venue hire in Bangkok. SiamEZ × The Red Door Bkk — corporate events, private celebrations, and VIP table bookings in a premier speakeasy setting.",
+    "metaDescription": "Event planning and exclusive venue hire in Bangkok. SiamEZ × The Red Door Bkk: corporate events, private celebrations and VIP tables in a speakeasy setting.",
     "heroTitle": "Bespoke Event Planning & Exclusive Venue Hire",
     "heroBadge": "SiamEZ × The Red Door Bkk",
     "subtitle": "Elevate your celebrations at Bangkok's premier speakeasy. SiamEZ and The Red Door Bkk bring you curated experiences in an atmosphere unlike any other.",
@@ -1237,8 +1237,8 @@
   "testimonials": {
     "title": "What Our Customers Say",
     "description": "Real experiences from satisfied customers who trusted SiamEZ with their needs",
-    "metaTitle": "Client Testimonials - SiamEZ",
-    "metaDescription": "Read what our clients have to say about their experience with SiamEZ",
+    "metaTitle": "Client Testimonials",
+    "metaDescription": "Read real experiences from customers who trusted SiamEZ with driver's licenses, visas, translation, marriage registration and other services in Thailand.",
     "sectionTitle": "Client Testimonials",
     "filters": {
       "all": "All Reviews",
@@ -2158,7 +2158,7 @@
   },
   "freelancersPublic": {
     "metaTitle": "Find Freelancers in Thailand",
-    "metaDescription": "Browse verified freelancers on SiamEZ for translation, visas, documents, and relocation support.",
+    "metaDescription": "Browse verified freelancers on SiamEZ for translation, visas, documents and relocation support in Thailand. Compare profiles and get in touch in minutes.",
     "title": "Freelancers",
     "subtitle": "Connect with independent professionals who help make life in Thailand easier.",
     "searchPlaceholder": "Search by name, title, or skill…",
@@ -2555,7 +2555,7 @@
   },
   "vehicleIntake": {
     "metaTitle": "Sell or find a vehicle with SiamEZ",
-    "metaDescription": "Send vehicle details and photos to SiamEZ. No account required.",
+    "metaDescription": "Selling or looking for a car or motorcycle in Thailand? Send the vehicle details and photos to SiamEZ and we'll help. Quick online form, no account required.",
     "hubTitle": "Vehicle help from SiamEZ",
     "hubDescription": "Tell us whether you want to sell a vehicle or find one. You can finish this on your phone — no account needed.",
     "servicePageFormsTitle": "Start with a buy or sell form",
@@ -2563,9 +2563,11 @@
     "sellTitle": "Sell my vehicle",
     "sellBlurb": "I want SiamEZ to help me sell my car or motorcycle.",
     "sellMetaTitle": "Sell your vehicle with SiamEZ",
+    "sellMetaDescription": "Want to sell your car or motorcycle in Thailand? Send SiamEZ the vehicle details and photos and we'll help you sell it. Quick online form, no account needed.",
     "buyTitle": "Find a vehicle",
     "buyBlurb": "I want SiamEZ to help me find and purchase a car or motorcycle.",
     "buyMetaTitle": "Find a vehicle with SiamEZ",
+    "buyMetaDescription": "Looking for a car or motorcycle in Thailand? Tell SiamEZ what you need and we'll help you find and purchase it. Quick online form, no account required.",
     "select": "Select",
     "optional": "Optional",
     "back": "Back",

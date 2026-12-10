@@ -29,12 +29,6 @@ export async function generateMetadata({
     description: isThai
       ? "ดูรถขายในไทยกับ SiamEZ — ช่วยซื้อ ขาย เอกสาร และจดทะเบียนรถสำหรับชาวต่างชาติ"
       : "Browse cars and motorcycles for sale in Thailand. SiamEZ also helps foreigners with buying, selling, paperwork, and vehicle registration.",
-    keywords: [
-      "Buy a motorcycle in Thailand as a foreigner",
-      "Sell motorcycle Thailand",
-      "Motorcycle registration Thailand",
-      "Vehicles for sale Thailand",
-    ],
   });
 }
 

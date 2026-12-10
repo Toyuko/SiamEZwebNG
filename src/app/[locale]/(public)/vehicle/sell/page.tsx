@@ -16,7 +16,7 @@ export async function generateMetadata({
     locale,
     path: "/vehicle/sell",
     title: t("sellMetaTitle"),
-    description: t("sellBlurb"),
+    description: t("sellMetaDescription"),
   });
 }
 

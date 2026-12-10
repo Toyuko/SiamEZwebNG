@@ -20,6 +20,9 @@ export function HomeTestimonials({ title, viewAllLabel, reviews }: HomeTestimoni
           <h2 className="text-2xl font-bold text-siam-ink sm:text-3xl">{title}</h2>
           <Link
             href="/testimonials"
+            // Visible text is a generic "Learn More →"; the accessible name keeps it
+            // (label-in-name) and adds the section it leads to.
+            aria-label={`${viewAllLabel.replace(/[→›»]/g, "").trim()}: ${title}`}
             className="text-sm font-semibold text-siam-blue hover:text-siam-blue-mid"
           >
             {viewAllLabel}

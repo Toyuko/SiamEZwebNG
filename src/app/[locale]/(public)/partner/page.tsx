@@ -19,8 +19,8 @@ export async function generateMetadata({
     path: "/partner",
     title: isThai ? "โปรแกรมพันธมิตร SiamEZ" : "SiamEZ Partner Program",
     description: isThai
-      ? "ร่วมเป็นพันธมิตรกับ SiamEZ สำหรับการแนะนำลูกค้าและการร่วมบริการในประเทศไทย — ใบขับขี่ จดทะเบียนสมรส แปลเอกสาร และอื่นๆ"
-      : "Partner with SiamEZ for client referrals and service collaborations in Thailand — driver's licence, marriage registration, translation, and more.",
+      ? "ร่วมเป็นพันธมิตรกับ SiamEZ สำหรับการแนะนำลูกค้าและการร่วมให้บริการในประเทศไทย ทั้งใบขับขี่ จดทะเบียนสมรส แปลเอกสาร และบริการอื่นๆ อีกมากมาย สมัครได้เลยวันนี้"
+      : "Partner with SiamEZ for client referrals and service collaborations in Thailand: driver's licence, marriage registration, translation and more. Apply today.",
   });
 }
 

@@ -9,7 +9,6 @@ export type BuildPageMetadataInput = {
   /** Title without the `| SiamEZ` suffix (root layout template adds it). */
   title: string;
   description: string;
-  keywords?: string | string[];
   ogImage?: string;
   noindex?: boolean;
   ogType?: "website" | "article";
@@ -17,31 +16,44 @@ export type BuildPageMetadataInput = {
 
 const DEFAULT_OG_IMAGE = "/opengraph-image";
 
+/**
+ * Robots directives live in a single `<meta name="robots">`. A separate
+ * `googlebot` tag only duplicated it (Google reads `robots` too), and
+ * `<meta name="keywords">` is ignored by search engines, so neither is emitted.
+ */
 export const noindexRobots: Metadata["robots"] = {
   index: false,
   follow: false,
   nocache: true,
-  googleBot: { index: false, follow: false, noimageindex: true },
+  noimageindex: true,
 };
 
 export const indexRobots: Metadata["robots"] = {
   index: true,
   follow: true,
-  googleBot: {
-    index: true,
-    follow: true,
-    "max-image-preview": "large",
-    "max-snippet": -1,
-    "max-video-preview": -1,
-  },
+  "max-image-preview": "large",
+  "max-snippet": -1,
+  "max-video-preview": -1,
 };
+
+/**
+ * Fit free text into a meta description without cutting a word in half.
+ * Used only as a fallback when a page has no hand-written description.
+ */
+export function clampDescription(text: string, max = 160): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if ([...clean].length <= max) return clean;
+  const cut = [...clean].slice(0, max - 1).join("");
+  const lastSpace = cut.lastIndexOf(" ");
+  const base = lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut;
+  return `${base.replace(/[\s,;:.–—-]+$/, "")}…`;
+}
 
 export function buildPageMetadata({
   locale,
   path,
   title,
   description,
-  keywords,
   ogImage,
   noindex = false,
   ogType = "website",
@@ -53,7 +65,6 @@ export function buildPageMetadata({
   return {
     title,
     description,
-    keywords,
     robots: noindex ? noindexRobots : indexRobots,
     alternates: {
       canonical: url,

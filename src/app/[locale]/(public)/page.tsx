@@ -18,7 +18,7 @@ import { popularServiceSlugs, getServiceCatalogEntry } from "@/config/service-ca
 import { site } from "@/config/site";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { JsonLdScript } from "@/components/seo/JsonLd";
-import { breadcrumbListJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
+import { localBusinessJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
 import { canonicalUrl } from "@/lib/seo/urls";
 import { GOOGLE_BUSINESS_REVIEWS } from "@/content/google-testimonials";
 import { homeCategoryTiles } from "@/config/home-categories";
@@ -36,13 +36,6 @@ export async function generateMetadata({
     path: "",
     title: t("metaTitle"),
     description: t("metaDescription"),
-    keywords: [
-      "SiamEZ",
-      "Thailand services",
-      "services for foreigners in Thailand",
-      "Thai driver's license",
-      "marriage registration Thailand",
-    ],
   });
 }
 
@@ -115,7 +108,10 @@ export default async function HomePage({
             description: t("metaDescription"),
             locale,
           }),
-          breadcrumbListJsonLd([{ name: tCommon("home"), url: canonicalUrl(locale, "") }]),
+          // Office details (address, phone, geo, areaServed) belong on the homepage only;
+          // Organization + WebSite stay site-wide in the locale layout. A one-item
+          // BreadcrumbList for the homepage itself added nothing and was dropped.
+          localBusinessJsonLd(),
         ]}
       />
 

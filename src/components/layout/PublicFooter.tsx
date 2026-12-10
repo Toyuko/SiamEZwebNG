@@ -10,7 +10,8 @@
  *
  * Owner-approved non-visual changes (2026-12-10, AUDIT.md §4): rendered as a server
  * component (click tracking lives in the TrackedContactLink island), so the footer
- * no longer hydrates on every page.
+ * no longer hydrates on every page; column headings are h2 (were h4, skipping levels);
+ * copyright no longer prints "Ltd..".
  *
  * If you need to restore the original design:
  * git checkout HEAD -- src/components/layout/PublicFooter.tsx
@@ -136,7 +137,7 @@ export async function PublicFooter() {
             </div>
           </div>
           <div>
-            <h4 className="mb-4 font-semibold text-white">{t("contact")}</h4>
+            <h2 className="mb-4 text-base font-semibold text-white">{t("contact")}</h2>
             <ul className="space-y-3">
               <li>
                 <TrackedContactLink
@@ -179,7 +180,7 @@ export async function PublicFooter() {
             </ul>
           </div>
           <div>
-            <h4 className="mb-4 font-semibold text-white">{t("quickLinks")}</h4>
+            <h2 className="mb-4 text-base font-semibold text-white">{t("quickLinks")}</h2>
             <ul className="space-y-2">
               {footerQuickLinks.map((link, i) => (
                 <li key={link.href}>
@@ -194,7 +195,7 @@ export async function PublicFooter() {
             </ul>
           </div>
           <div>
-            <h4 className="mb-4 font-semibold text-white">{t("legal")}</h4>
+            <h2 className="mb-4 text-base font-semibold text-white">{t("legal")}</h2>
             <ul className="space-y-2">
               {footerLegal.map((link) => (
                 <li key={link.href}>
@@ -210,7 +211,8 @@ export async function PublicFooter() {
           </div>
         </div>
         <div className="mt-10 border-t border-white/20 pt-8 text-center text-sm text-white/70">
-          © {new Date().getFullYear()} {site.legal.companyName}. {tSite("allRightsReserved")}
+          {/* companyName already ends in "Ltd." — no extra period (was "Ltd.."). */}
+          © {new Date().getFullYear()} {site.legal.companyName} {tSite("allRightsReserved")}
         </div>
       </div>
     </footer>
