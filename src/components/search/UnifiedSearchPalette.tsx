@@ -294,7 +294,8 @@ export function UnifiedSearchTrigger({
         )}
       >
         <Search className="h-3.5 w-3.5" aria-hidden />
-        <span className="hidden lg:inline">⌘K</span>
+        {/* Shortcut hint is visual only; the button is named by aria-label (label-in-name). */}
+        <kbd aria-hidden className="hidden font-sans lg:inline">⌘K</kbd>
       </button>
       {mounted ? (
         <UnifiedSearchPalette

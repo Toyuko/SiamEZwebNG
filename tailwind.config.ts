@@ -35,7 +35,10 @@ const config: Config = {
         },
         // Brand – Premium SiamEZ palette (CSS var single source)
         siam: {
-          navy: "var(--siam-navy)",
+          navy: {
+            DEFAULT: "var(--siam-navy)",
+            deep: "var(--siam-navy-deep)",
+          },
           blue: {
             DEFAULT: "var(--siam-blue)",
             light: "var(--siam-blue-light)",
@@ -56,7 +59,10 @@ const config: Config = {
           ink: {
             DEFAULT: "var(--siam-ink)",
             muted: "var(--siam-ink-muted)",
+            subtle: "var(--siam-ink-subtle)",
           },
+          // Hairline borders / inactive track on light surfaces (booking flow).
+          line: "var(--siam-line)",
           gray: {
             DEFAULT: "#374151",
             light: "#6b7280",
@@ -65,7 +71,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
+        sans: ["var(--font-geist-sans)", "var(--font-thai)", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-mono)", "monospace"],
       },
       fontSize: {

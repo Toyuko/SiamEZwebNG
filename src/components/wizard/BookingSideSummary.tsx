@@ -68,7 +68,7 @@ export function BookingSideSummary({
 
   return (
     <aside className="hidden lg:block">
-      <div className="sticky top-24 rounded-2xl border border-[#DCE6F5] bg-white p-5 shadow-sm">
+      <div className="sticky top-24 rounded-2xl border border-siam-line bg-white p-5 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-wide text-siam-blue">
           Booking summary
         </p>
@@ -77,46 +77,46 @@ export function BookingSideSummary({
         <dl className="mt-4 space-y-3 text-sm">
           {category ? (
             <div>
-              <dt className="text-[#64748B]">Service</dt>
+              <dt className="text-siam-ink-subtle">Service</dt>
               <dd className="font-medium text-siam-ink">{category}</dd>
             </div>
           ) : null}
           {province ? (
             <div>
-              <dt className="text-[#64748B]">Province</dt>
+              <dt className="text-siam-ink-subtle">Province</dt>
               <dd className="font-medium text-siam-ink">{province}</dd>
             </div>
           ) : null}
           {city ? (
             <div>
-              <dt className="text-[#64748B]">City / district</dt>
+              <dt className="text-siam-ink-subtle">City / district</dt>
               <dd className="font-medium text-siam-ink">{city}</dd>
             </div>
           ) : null}
           {vehicle ? (
             <div>
-              <dt className="text-[#64748B]">Vehicle</dt>
+              <dt className="text-siam-ink-subtle">Vehicle</dt>
               <dd className="font-medium text-siam-ink">{vehicle}</dd>
             </div>
           ) : null}
           {appointment ? (
             <div>
-              <dt className="text-[#64748B]">Preferred date</dt>
+              <dt className="text-siam-ink-subtle">Preferred date</dt>
               <dd className="font-medium text-siam-ink">{appointment}</dd>
             </div>
           ) : null}
           {preferredTime ? (
             <div>
-              <dt className="text-[#64748B]">Preferred time</dt>
+              <dt className="text-siam-ink-subtle">Preferred time</dt>
               <dd className="font-medium text-siam-ink">{preferredTime}</dd>
             </div>
           ) : null}
         </dl>
 
         {quote ? (
-          <div className="mt-5 border-t border-[#DCE6F5] pt-4">
+          <div className="mt-5 border-t border-siam-line pt-4">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm text-[#64748B]">Total</span>
+              <span className="text-sm text-siam-ink-subtle">Total</span>
               <span className="text-lg font-bold text-siam-ink">
                 {formatCurrency(quote.total, quote.currency)}
               </span>
@@ -129,18 +129,18 @@ export function BookingSideSummary({
                 </span>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-[#64748B]">
+              <p className="mt-2 text-xs text-siam-ink-subtle">
                 Accept the quote to lock deposit and remaining balance.
               </p>
             )}
           </div>
         ) : (
-          <p className="mt-5 border-t border-[#DCE6F5] pt-4 text-xs text-[#64748B]">
+          <p className="mt-5 border-t border-siam-line pt-4 text-xs text-siam-ink-subtle">
             Your quote appears here after the service questions.
           </p>
         )}
 
-        <p className="mt-4 text-[11px] leading-relaxed text-[#64748B]">
+        <p className="mt-4 text-[11px] leading-relaxed text-siam-ink-subtle">
           Deposit is typically 75% now. Remaining balance is due after you get your license.
         </p>
       </div>

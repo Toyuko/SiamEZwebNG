@@ -11,6 +11,9 @@ import {
   type DisplayTestimonial,
 } from "@/lib/testimonial-display";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { JsonLdScript } from "@/components/seo/JsonLd";
+import { breadcrumbListJsonLd } from "@/lib/seo/jsonld";
+import { canonicalUrl } from "@/lib/seo/urls";
 
 export async function generateMetadata({
   params,
@@ -89,8 +92,17 @@ export default async function TestimonialsPage({
     emptyCategory: t("emptyCategory"),
   };
 
+  const tNav = await getTranslations("nav");
   return (
     <>
+      <JsonLdScript
+        data={[
+          breadcrumbListJsonLd([
+            { name: tNav("home"), url: canonicalUrl(locale, "") },
+            { name: tNav("testimonials"), url: canonicalUrl(locale, "/testimonials") },
+          ]),
+        ]}
+      />
       <PageHero
         title={t("title")}
         description={t("description")}

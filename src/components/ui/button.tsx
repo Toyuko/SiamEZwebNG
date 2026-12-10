@@ -1,5 +1,7 @@
-"use client";
-
+// No "use client": this file must stay server-compatible. When it was a client
+// component, <Button asChild><Link/></Button> used from a Server Component received a
+// serialized child that failed isValidElement, so it rendered <button><a> (nested
+// interactive elements, two tab stops). Keep it free of hooks and browser APIs.
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
@@ -18,6 +20,12 @@ const buttonVariants = cva(
         ghost: "hover:bg-siam-surface focus-visible:ring-siam-blue",
         link: "text-siam-blue underline-offset-4 hover:underline",
         navy: "bg-siam-navy text-white hover:bg-siam-blue-mid focus-visible:ring-siam-navy",
+        /**
+         * Secondary CTA on dark/brand surfaces (hero, promo): "Chat on LINE".
+         * Pair with one `primary` (yellow "Book a Service") per section.
+         */
+        secondaryOnDark:
+          "border-2 border-white/50 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 focus-visible:ring-white focus-visible:ring-offset-siam-navy",
       },
       size: {
         sm: "h-9 px-3",

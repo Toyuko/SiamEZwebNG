@@ -30,7 +30,7 @@ export function FieldsStep<T extends FieldValues>({
           {step.label}
         </h2>
         {step.description ? (
-          <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">{step.description}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-siam-ink-subtle">{step.description}</p>
         ) : null}
       </div>
       {header}

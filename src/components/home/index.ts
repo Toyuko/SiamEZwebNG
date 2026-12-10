@@ -7,4 +7,4 @@ export { FeaturedServicesRow } from "./FeaturedServicesRow";
 export { BookingPromoPanel } from "./BookingPromoPanel";
 export { TrackBookingPanel } from "./TrackBookingPanel";
 export { HomeTestimonials } from "./HomeTestimonials";
-export { MobileBookBar } from "./MobileBookBar";
+export { MobileBookBar, MobileBookBarSpacer } from "./MobileBookBar";

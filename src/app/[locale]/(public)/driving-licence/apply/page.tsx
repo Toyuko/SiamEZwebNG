@@ -20,13 +20,6 @@ export async function generateMetadata({
     description: isThai
       ? "เริ่มคำขอใบขับขี่ไทยกับ SiamEZ ออนไลน์ — แปลงใบต่างประเทศ ต่ออายุ ใบใหม่ และ IDP พร้อมผู้ประสานงานสองภาษาในกรุงเทพฯ"
       : "Start your Thai driving licence application with SiamEZ online — conversion, renewal, new licences, and IDP support with bilingual coordinators in Bangkok.",
-    keywords: [
-      "Thai driving licence for foreigners",
-      "Thailand driving licence service",
-      "Convert foreign driving licence Thailand",
-      "Thai driving licence renewal",
-      "International driving permit Thailand",
-    ],
   });
 }
 

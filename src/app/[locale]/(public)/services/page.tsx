@@ -6,6 +6,9 @@ import { serviceDirectoryCategoryKeys, serviceBadgeKeys } from "@/config/service
 import { enrichServicesList } from "@/lib/service-display";
 import { ServicesJsonLd } from "@/components/services/ServicesJsonLd";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { JsonLdScript } from "@/components/seo/JsonLd";
+import { breadcrumbListJsonLd } from "@/lib/seo/jsonld";
+import { canonicalUrl } from "@/lib/seo/urls";
 import type { ServiceSortKey } from "@/lib/service-display";
 import type { ServiceBadgeKey } from "@/config/service-catalog";
 
@@ -24,7 +27,6 @@ export async function generateMetadata({
     path: "/services",
     title: t("metaTitle"),
     description: t("metaDescription"),
-    keywords: t("metaKeywords"),
   });
 }
 
@@ -74,8 +76,17 @@ export default async function ServicesPage({
     badges,
   };
 
+  const tNav = await getTranslations("nav");
   return (
     <>
+      <JsonLdScript
+        data={[
+          breadcrumbListJsonLd([
+            { name: tNav("home"), url: canonicalUrl(locale, "") },
+            { name: tNav("services"), url: canonicalUrl(locale, "/services") },
+          ]),
+        ]}
+      />
       <ServicesJsonLd
         services={enriched}
         locale={locale}

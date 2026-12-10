@@ -1,27 +1,30 @@
 /**
  * ⚠️ FOOTER DESIGN IS LOCKED - DO NOT MODIFY ⚠️
- * 
+ *
  * This footer design is locked and must not be changed.
  * The design specifications are:
  * - Dark blue background (bg-siam-blue-dark) with white text
  * - 4-column grid layout (responsive)
  * - Columns: Branding, Contact, Quick Links, Legal
  * - Social media: Facebook, Instagram, LinkedIn, YouTube
- * 
+ *
+ * Owner-approved non-visual changes (2026-12-10, AUDIT.md §4): rendered as a server
+ * component (click tracking lives in the TrackedContactLink island), so the footer
+ * no longer hydrates on every page; column headings are h2 (were h4, skipping levels);
+ * copyright no longer prints "Ltd.."; social icons have 44px hit areas.
+ *
  * If you need to restore the original design:
  * git checkout HEAD -- src/components/layout/PublicFooter.tsx
- * 
+ *
  * See .cursor/rules/footer-protection.mdc for full protection rules.
  */
-
-"use client";
 
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { Mail, Phone, MessageCircle, Facebook, Instagram, Linkedin, Youtube } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { site } from "@/config/site";
-import { useTranslations } from "next-intl";
-import { trackEvent } from "@/lib/analytics";
+import { TrackedContactLink } from "@/components/seo/TrackedContactLink";
 
 const footerQuickLinks = [
   { href: "/services" },
@@ -38,10 +41,12 @@ const footerLegal = [
   { href: "/partner", key: "partnerProgram" as const },
 ] as const;
 
-export function PublicFooter() {
-  const t = useTranslations("footer");
-  const tNav = useTranslations("nav");
-  const tSite = useTranslations("site");
+export async function PublicFooter() {
+  const [t, tNav, tSite] = await Promise.all([
+    getTranslations("footer"),
+    getTranslations("nav"),
+    getTranslations("site"),
+  ]);
 
   const quickLinkLabels = [tNav("services"), tNav("about"), tNav("gallery"), tNav("testimonials"), tNav("contact")];
 
@@ -62,42 +67,42 @@ export function PublicFooter() {
             <p className="text-sm leading-relaxed text-white/85">
               {tSite("tagline")}. {tSite("taglineFull")}
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-1">
               <a
                 href={site.social.facebook}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Facebook className="h-5 w-5" />
+                <Facebook className="h-5 w-5" aria-hidden />
               </a>
               <a
                 href={site.social.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Instagram className="h-5 w-5" />
+                <Instagram className="h-5 w-5" aria-hidden />
               </a>
               <a
                 href={site.social.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LinkedIn"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Linkedin className="h-5 w-5" />
+                <Linkedin className="h-5 w-5" aria-hidden />
               </a>
               <a
                 href={site.social.youtube}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="YouTube"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Youtube className="h-5 w-5" />
+                <Youtube className="h-5 w-5" aria-hidden />
               </a>
               {site.social.tiktok && (
                 <a
@@ -105,9 +110,10 @@ export function PublicFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"
-                  className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
                 >
                   <svg
+                    aria-hidden
                     className="h-5 w-5"
                     fill="currentColor"
                     viewBox="0 0 24 24"
@@ -117,57 +123,65 @@ export function PublicFooter() {
                   </svg>
                 </a>
               )}
-              <a
+              <TrackedContactLink
                 href="https://api.whatsapp.com/send/?phone=66643438768&text&type=phone_number&app_absent=0"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="WhatsApp"
-                onClick={() => trackEvent("whatsapp_clicked", { source: "footer" })}
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                ariaLabel="WhatsApp"
+                event="whatsapp_clicked"
+                source="footer"
+                includeHref={false}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <MessageCircle className="h-5 w-5" />
-              </a>
+                <MessageCircle className="h-5 w-5" aria-hidden />
+              </TrackedContactLink>
             </div>
           </div>
           <div>
-            <h4 className="mb-4 font-semibold text-white">{t("contact")}</h4>
+            <h2 className="mb-4 text-base font-semibold text-white">{t("contact")}</h2>
             <ul className="space-y-3">
               <li>
-                <a
+                <TrackedContactLink
                   href={`mailto:${site.email}`}
-                  onClick={() => trackEvent("email_clicked", { source: "footer" })}
+                  event="email_clicked"
+                  source="footer"
+                  includeHref={false}
                   className="flex items-center gap-2 text-sm text-white/85 transition hover:text-siam-yellow"
                 >
-                  <Mail className="h-4 w-4 shrink-0" />
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden />
                   {site.email}
-                </a>
+                </TrackedContactLink>
               </li>
               <li>
-                <a
+                <TrackedContactLink
                   href={`tel:${site.phone.replace(/\s/g, "")}`}
-                  onClick={() => trackEvent("phone_clicked", { source: "footer" })}
+                  event="phone_clicked"
+                  source="footer"
+                  includeHref={false}
                   className="flex items-center gap-2 text-sm text-white/85 transition hover:text-siam-yellow"
                 >
-                  <Phone className="h-4 w-4 shrink-0" />
+                  <Phone className="h-4 w-4 shrink-0" aria-hidden />
                   {site.phone}
-                </a>
+                </TrackedContactLink>
               </li>
               <li>
-                <a
+                <TrackedContactLink
                   href={site.lineUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => trackEvent("line_clicked", { source: "footer" })}
+                  event="line_clicked"
+                  source="footer"
+                  includeHref={false}
                   className="flex items-center gap-2 text-sm text-white/85 transition hover:text-siam-yellow"
                 >
-                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden />
                   LINE: {site.line}
-                </a>
+                </TrackedContactLink>
               </li>
             </ul>
           </div>
           <div>
-            <h4 className="mb-4 font-semibold text-white">{t("quickLinks")}</h4>
+            <h2 className="mb-4 text-base font-semibold text-white">{t("quickLinks")}</h2>
             <ul className="space-y-2">
               {footerQuickLinks.map((link, i) => (
                 <li key={link.href}>
@@ -182,7 +196,7 @@ export function PublicFooter() {
             </ul>
           </div>
           <div>
-            <h4 className="mb-4 font-semibold text-white">{t("legal")}</h4>
+            <h2 className="mb-4 text-base font-semibold text-white">{t("legal")}</h2>
             <ul className="space-y-2">
               {footerLegal.map((link) => (
                 <li key={link.href}>
@@ -198,7 +212,8 @@ export function PublicFooter() {
           </div>
         </div>
         <div className="mt-10 border-t border-white/20 pt-8 text-center text-sm text-white/70">
-          © {new Date().getFullYear()} {site.legal.companyName}. {tSite("allRightsReserved")}
+          {/* companyName already ends in "Ltd." — no extra period (was "Ltd.."). */}
+          © {new Date().getFullYear()} {site.legal.companyName} {tSite("allRightsReserved")}
         </div>
       </div>
     </footer>

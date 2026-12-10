@@ -11,6 +11,8 @@ type TrackedContactLinkProps = {
   rel?: string;
   children: React.ReactNode;
   ariaLabel?: string;
+  /** Send `href` in the event payload (default). Off keeps legacy `{ source }`-only events. */
+  includeHref?: boolean;
 };
 
 export function TrackedContactLink({
@@ -22,6 +24,7 @@ export function TrackedContactLink({
   rel,
   children,
   ariaLabel,
+  includeHref = true,
 }: TrackedContactLinkProps) {
   return (
     <a
@@ -30,7 +33,7 @@ export function TrackedContactLink({
       target={target}
       rel={rel}
       aria-label={ariaLabel}
-      onClick={() => trackEvent(event, { source, href })}
+      onClick={() => trackEvent(event, includeHref ? { source, href } : { source })}
     >
       {children}
     </a>

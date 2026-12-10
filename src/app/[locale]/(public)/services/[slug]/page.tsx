@@ -17,7 +17,7 @@ import { buildEventPlanningServiceContent } from "@/lib/event-planning-service";
 import { EventPlanningVenueSections } from "@/components/sections/EventPlanningVenueSections";
 import { RedDoorVenueGallery } from "@/components/sections/RedDoorVenueGallery";
 import { PublicImage } from "@/components/ui/public-image";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildPageMetadata, clampDescription } from "@/lib/seo/metadata";
 import { getServiceSeo } from "@/lib/seo/service-seo";
 import { JsonLdScript } from "@/components/seo/JsonLd";
 import { ServicePageExtras } from "@/components/seo/ServicePageExtras";
@@ -25,6 +25,7 @@ import { ConversionBeacon } from "@/components/seo/ConversionBeacon";
 import { breadcrumbListJsonLd, serviceJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
 import { canonicalUrl } from "@/lib/seo/urls";
 import { site } from "@/config/site";
+import { MobileBookBar, MobileBookBarSpacer } from "@/components/home/MobileBookBar";
 
 type ServiceDetailContent = {
   subtitle: string;
@@ -117,7 +118,7 @@ export async function generateMetadata({
     locale,
     path: `/services/${slug}`,
     title: service.name,
-    description: service.shortDescription ?? service.description.slice(0, 160),
+    description: clampDescription(service.shortDescription ?? service.description),
     ogImage: poster,
   });
 }
@@ -1004,7 +1005,7 @@ export default async function ServiceDetailPage({
     notFound();
   }
   
-  const [service, t, tCommon, tDriverLicense, tEventPlanning, tSeo] = await Promise.all([
+  const [service, t, tCommon, tDriverLicense, tEventPlanning, tSeo, tNav] = await Promise.all([
     getServiceBySlug(slug).catch(() => null),
     getTranslations("services"),
     getTranslations("common"),
@@ -1015,7 +1016,11 @@ export default async function ServiceDetailPage({
       ? getTranslations({ locale, namespace: "eventPlanningVenuePage" })
       : Promise.resolve(null),
     getTranslations("seo"),
+    getTranslations("nav"),
   ]);
+  // Breadcrumb label for /services: the short nav label ("Services"), not the
+  // services page hero headline that `services.title` holds.
+  const servicesCrumb = tNav("services");
 
   const content: ServiceDetailContent = tEventPlanning
     ? buildEventPlanningServiceContent(tEventPlanning)
@@ -1047,7 +1052,7 @@ export default async function ServiceDetailPage({
   // Breadcrumbs
   const breadcrumbs = [
     { label: tCommon("home") || "Home", href: "/" },
-    { label: t("title") || "Services", href: "/services" },
+    { label: servicesCrumb, href: "/services" },
     { label: displayName, href: `/services/${slug}` },
   ];
 
@@ -1140,7 +1145,7 @@ export default async function ServiceDetailPage({
           }),
           breadcrumbListJsonLd([
             { name: tCommon("home") || "Home", url: canonicalUrl(locale, "") },
-            { name: t("title") || "Services", url: canonicalUrl(locale, "/services") },
+            { name: servicesCrumb, url: canonicalUrl(locale, "/services") },
             { name: displayName, url: pageUrl },
           ]),
         ]}
@@ -1421,6 +1426,15 @@ export default async function ServiceDetailPage({
           </div>
         </div>
       </div>
+
+      {/* Mobile: keep Book + LINE in reach on the highest-intent pages. */}
+      <MobileBookBarSpacer />
+      <MobileBookBar
+        label={t("bookThisService")}
+        href={`/book/${serviceData.slug}`}
+        source="service"
+        slug={serviceData.slug}
+      />
     </>
   );
 }

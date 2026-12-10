@@ -10,6 +10,7 @@ import {
   TrackBookingPanel,
   HomeTestimonials,
   MobileBookBar,
+  MobileBookBarSpacer,
 } from "@/components/home";
 import { DisclaimerBanner } from "@/components/sections/DisclaimerBanner";
 import { CoverageSection } from "@/components/seo/CoverageSection";
@@ -18,7 +19,7 @@ import { popularServiceSlugs, getServiceCatalogEntry } from "@/config/service-ca
 import { site } from "@/config/site";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { JsonLdScript } from "@/components/seo/JsonLd";
-import { breadcrumbListJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
+import { localBusinessJsonLd, webPageJsonLd } from "@/lib/seo/jsonld";
 import { canonicalUrl } from "@/lib/seo/urls";
 import { GOOGLE_BUSINESS_REVIEWS } from "@/content/google-testimonials";
 import { homeCategoryTiles } from "@/config/home-categories";
@@ -36,13 +37,6 @@ export async function generateMetadata({
     path: "",
     title: t("metaTitle"),
     description: t("metaDescription"),
-    keywords: [
-      "SiamEZ",
-      "Thailand services",
-      "services for foreigners in Thailand",
-      "Thai driver's license",
-      "marriage registration Thailand",
-    ],
   });
 }
 
@@ -115,7 +109,10 @@ export default async function HomePage({
             description: t("metaDescription"),
             locale,
           }),
-          breadcrumbListJsonLd([{ name: tCommon("home"), url: canonicalUrl(locale, "") }]),
+          // Office details (address, phone, geo, areaServed) belong on the homepage only;
+          // Organization + WebSite stay site-wide in the locale layout. A one-item
+          // BreadcrumbList for the homepage itself added nothing and was dropped.
+          localBusinessJsonLd(),
         ]}
       />
 
@@ -145,6 +142,8 @@ export default async function HomePage({
           selectLabel: t("bookingWidget.selectLabel"),
           selectPlaceholder: t("bookingWidget.selectPlaceholder"),
           continueLabel: t("bookingWidget.continue"),
+          stepsLabel: t("bookingWidget.stepsLabel"),
+          selectError: t("bookingWidget.selectError"),
           steps: [
             t("bookingWidget.step1"),
             t("bookingWidget.step2"),
@@ -195,7 +194,6 @@ export default async function HomePage({
             subtitle={t("featuredSubtitle")}
             viewAllLabel={tCommon("viewAllServices")}
             learnMoreLabel={tCommon("learnMoreLink")}
-            bookNowLabel={tServices("bookNow")}
             fromLabel={tServices("from")}
             services={featuredWithImages}
           />
@@ -222,6 +220,7 @@ export default async function HomePage({
       <HomeTestimonials
         title={tTestimonials("title")}
         viewAllLabel={tCommon("learnMoreLink")}
+        starsLabel={tTestimonials.raw("starsLabel") as string}
         reviews={GOOGLE_BUSINESS_REVIEWS}
       />
 
@@ -233,7 +232,7 @@ export default async function HomePage({
         contactLabel={tCommon("contactUs")}
       />
 
-      <div className="h-16 md:hidden" aria-hidden />
+      <MobileBookBarSpacer />
       <MobileBookBar label={tHero("primaryCta")} />
     </>
   );

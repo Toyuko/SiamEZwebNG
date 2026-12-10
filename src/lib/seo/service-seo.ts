@@ -35,8 +35,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการใบขับขี่ไทยในประเทศไทย",
     },
     description: {
-      en: "Get a Thai driver's license with SiamEZ: conversion, renewal, new car or motorcycle licenses, and IDP support. Bilingual coordinators in Bangkok for foreigners and expats.",
-      th: "ทำใบขับขี่ไทยกับ SiamEZ: แปลงใบต่างประเทศ ต่ออายุ ใบใหม่รถยนต์/มอเตอร์ไซค์ และ IDP ผู้ประสานงานสองภาษาในกรุงเทพสำหรับชาวต่างชาติ",
+      en: "Get a Thai driver's license with SiamEZ: conversion, renewal, new car or motorcycle licenses and IDP. Bilingual Bangkok coordinators guide you through DLT.",
+      th: "ทำใบขับขี่ไทยกับ SiamEZ: แปลงใบขับขี่ต่างประเทศ ต่ออายุ ทำใบใหม่รถยนต์/มอเตอร์ไซค์ และ IDP ผู้ประสานงานสองภาษาในกรุงเทพฯ ช่วยเตรียมเอกสารและพาไป DLT จนเสร็จ",
     },
     audience: {
       en: "Foreigners, expats, and residents in Thailand who need a Thai driver's license — including first-time applicants, conversions of a foreign license, renewals, and International Driving Permits.",
@@ -111,8 +111,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการจดทะเบียนรถในประเทศไทย",
     },
     description: {
-      en: "Car and motorcycle registration in Bangkok with SiamEZ — we pick up at your home and go to the DLT on your behalf. Transfers, renewals, and same-day BKK plates where eligible.",
-      th: "จดทะเบียนรถยนต์และมอเตอร์ไซค์ในกรุงเทพกับ SiamEZ — รับรถถึงบ้านและไป DLT แทนคุณ โอน ต่อภาษี และป้าย กทม. วันเดียวตามสิทธิ์",
+      en: "Car and motorcycle registration in Bangkok: SiamEZ picks up at your home and goes to the DLT for you. Transfers, renewals, same-day BKK plates where eligible.",
+      th: "จดทะเบียนรถยนต์และมอเตอร์ไซค์ในกรุงเทพฯ กับ SiamEZ รับรถถึงบ้านและไป DLT แทนคุณ รับโอนกรรมสิทธิ์ ต่อภาษี และป้าย กทม. วันเดียวตามสิทธิ์ ไม่ต้องต่อคิวเอง",
     },
     audience: {
       en: "Anyone buying, selling, or transferring a car or motorcycle in Thailand who wants DLT registration, plates, or tax renewal handled without the queue.",
@@ -177,8 +177,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการวีซ่าในประเทศไทย",
     },
     description: {
-      en: "Visa applications, extensions, and immigration guidance in Thailand. SiamEZ helps foreigners and expats prepare documents and stay compliant.",
-      th: "ยื่นวีซ่า ต่ออายุ และคำแนะนำด้านตรวจคนเข้าเมืองในไทย SiamEZ ช่วยชาวต่างชาติเตรียมเอกสารและปฏิบัติให้ถูกต้อง",
+      en: "Visa applications, extensions and immigration guidance in Thailand. SiamEZ helps foreigners and expats prepare documents and stay compliant. Book online today.",
+      th: "ยื่นวีซ่า ต่ออายุวีซ่า และคำแนะนำด้านตรวจคนเข้าเมืองในไทย SiamEZ ช่วยชาวต่างชาติเตรียมเอกสารให้ครบและถูกต้อง ให้บริการลูกค้าทั่วไทย ประสานงานจากสำนักงานกรุงเทพฯ",
     },
     audience: {
       en: "Foreigners living in or moving to Thailand who need visa applications, extensions, or immigration paperwork support.",
@@ -242,8 +242,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "แปลเอกสารรับรองและรับรองเอกสารในประเทศไทย",
     },
     description: {
-      en: "Certified translations for visas, marriage, police clearance, and government filings in Thailand. MFA legalization coordination available.",
-      th: "แปลเอกสารรับรองสำหรับวีซ่า สมรส หนังสือรับรองความประพฤติ และยื่นราชการในไทย พร้อมประสานงานรับรอง MFA",
+      en: "Certified translations for visas, marriage, police clearance and government filings in Thailand, with MFA legalization coordination. Book online with SiamEZ.",
+      th: "แปลเอกสารรับรองสำหรับวีซ่า จดทะเบียนสมรส หนังสือรับรองความประพฤติ และการยื่นหน่วยงานราชการในไทย พร้อมประสานงานรับรองเอกสารกระทรวงการต่างประเทศ จองกับ SiamEZ",
     },
     audience: {
       en: "Expats, couples, and businesses who need certified Thai/English translations accepted by Thai government offices, embassies, or the MFA.",
@@ -307,8 +307,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "หนังสือรับรองความประพฤติในประเทศไทย",
     },
     description: {
-      en: "Police clearance and background-check assistance in Thailand for visas, work, and immigration. SiamEZ handles forms, translations, and follow-up.",
-      th: "ช่วยขอหนังสือรับรองความประพฤติและตรวจประวัติในไทยสำหรับวีซ่า งาน และตรวจคนเข้าเมือง SiamEZ ดูแลแบบฟอร์ม คำแปล และการติดตาม",
+      en: "Police clearance and background-check help in Thailand for visas, work and immigration. SiamEZ handles the forms, translations and follow-up on your behalf.",
+      th: "ช่วยขอหนังสือรับรองความประพฤติและตรวจสอบประวัติในไทยสำหรับวีซ่า การทำงาน และตรวจคนเข้าเมือง SiamEZ ดูแลแบบฟอร์ม คำแปล และติดตามผลให้จนเสร็จ จองออนไลน์ได้เลย",
     },
     audience: {
       en: "Foreigners who need a Thai police clearance certificate for a visa, work permit, residency, or overseas immigration.",
@@ -372,8 +372,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการจดทะเบียนสมรสในประเทศไทย",
     },
     description: {
-      en: "Thai marriage registration for foreigners: document prep, Embassy affirmation, MFA legalization, and Amphur registration support with SiamEZ.",
-      th: "จดทะเบียนสมรสในไทยสำหรับชาวต่างชาติ: เตรียมเอกสาร คำรับรองสถานทูต รับรอง MFA และอำเภอ กับ SiamEZ",
+      en: "Thai marriage registration for foreigners: document prep, Embassy affirmation, MFA legalization and Amphur registration, coordinated end to end by SiamEZ.",
+      th: "จดทะเบียนสมรสในไทยสำหรับชาวต่างชาติ: เตรียมและแปลเอกสาร คำรับรองจากสถานทูต รับรองเอกสารที่กระทรวงการต่างประเทศ และจดทะเบียนที่อำเภอ SiamEZ ดูแลครบทุกขั้นตอน",
     },
     audience: {
       en: "Couples where one or both partners are foreign nationals who want a legally registered marriage in Thailand that can be recognized abroad.",
@@ -438,8 +438,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "แปลเอกสารราคาคงที่ในประเทศไทย",
     },
     description: {
-      en: "Simple per-page document translation with fixed pricing. Book online with SiamEZ and pay when you submit your pages.",
-      th: "แปลเอกสารต่อหน้าราคาคงที่ จองออนไลน์กับ SiamEZ และชำระเมื่อส่งหน้าเอกสาร",
+      en: "Simple per-page document translation in Thailand at a fixed price. Book online with SiamEZ, send your pages and pay when you submit them. No quote needed.",
+      th: "แปลเอกสารทั่วไปแบบคิดราคาต่อหน้า ราคาคงที่ ไม่ต้องรอใบเสนอราคา จองออนไลน์กับ SiamEZ ส่งหน้าเอกสาร แล้วชำระเงินเมื่อส่งงาน สะดวก รวดเร็ว และโปร่งใสตั้งแต่ต้น",
     },
     audience: {
       en: "Customers who need straightforward page-by-page translation with a clear fixed price, rather than a custom certified legalization package.",
@@ -480,8 +480,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการก่อสร้างและช่างซ่อมในประเทศไทย",
     },
     description: {
-      en: "Home repairs, renovations, and construction support in Thailand. SiamEZ coordinates quotes and trusted local trades for houses and condos.",
-      th: "ซ่อมแซม ปรับปรุง และก่อสร้างในไทย SiamEZ ประสานใบเสนอราคาและช่างที่ไว้ใจได้สำหรับบ้านและคอนโด",
+      en: "Home repairs, renovations and construction support in Thailand. SiamEZ coordinates quotes and trusted local trades for houses and condos, in English or Thai.",
+      th: "งานซ่อมแซมบ้าน ปรับปรุง และก่อสร้างในไทย SiamEZ ช่วยประสานใบเสนอราคาและหาช่างท้องถิ่นที่ไว้ใจได้ สำหรับบ้านและคอนโด สื่อสารได้ทั้งภาษาไทยและอังกฤษ ขอราคาได้เลย",
     },
     audience: {
       en: "Homeowners, landlords, and businesses who need repairs, renovations, or construction help without managing contractors alone.",
@@ -522,8 +522,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการอสังหาริมทรัพย์ในประเทศไทย",
     },
     description: {
-      en: "Buy, sell, rent, or invest in property in Thailand with SiamEZ. Local support for foreigners looking for condos, houses, and rentals.",
-      th: "ซื้อ ขาย เช่า หรือลงทุนอสังหาในไทยกับ SiamEZ ช่วยชาวต่างชาติหาคอนโด บ้าน และเช่า",
+      en: "Buy, sell, rent or invest in property in Thailand with SiamEZ. Local, bilingual support for foreigners looking for condos, houses and rentals across Thailand.",
+      th: "ซื้อ ขาย เช่า หรือลงทุนอสังหาริมทรัพย์ในไทยกับ SiamEZ ทีมงานท้องถิ่นสองภาษาช่วยชาวต่างชาติหาคอนโด บ้าน และที่พักให้เช่า พร้อมดูแลขั้นตอนเอกสารให้ตั้งแต่ต้นจนจบ",
     },
     audience: {
       en: "Expats and investors who want to buy, sell, rent, or invest in Thai property with a local team handling viewings, paperwork, and next steps.",
@@ -567,8 +567,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการหารถยนต์และมอเตอร์ไซค์ในประเทศไทย",
     },
     description: {
-      en: "Buy or sell a car or motorcycle in Thailand with SiamEZ. We help with search, negotiation, paperwork, and registration.",
-      th: "ซื้อหรือขายรถยนต์และมอเตอร์ไซค์ในไทยกับ SiamEZ ช่วยค้นหา ต่อรอง เอกสาร และจดทะเบียน",
+      en: "Buy or sell a car or motorcycle in Thailand with SiamEZ. We help with the search, negotiation, paperwork and DLT registration, with bilingual support.",
+      th: "ซื้อหรือขายรถยนต์และมอเตอร์ไซค์ในไทยกับ SiamEZ เราช่วยค้นหารถ ต่อรองราคา เตรียมเอกสาร และจดทะเบียนที่ DLT ให้ครบ สื่อสารได้ทั้งไทยและอังกฤษ เริ่มออนไลน์ได้เลย",
     },
     audience: {
       en: "Expats and residents who want to buy or sell a car or motorcycle in Thailand without handling dealers, paperwork, and DLT steps alone.",
@@ -620,8 +620,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการรับส่งสนามบินและการเดินทางในประเทศไทย",
     },
     description: {
-      en: "Airport transfers, city trips, and inter-city transportation in Thailand with comfortable vehicles. Book with SiamEZ.",
-      th: "รับส่งสนามบิน เดินทางในเมือง และระหว่างจังหวัดด้วยรถที่สะดวกสบาย จองกับ SiamEZ",
+      en: "Airport transfers, city trips and inter-city transportation in Thailand in comfortable vehicles. Book your ride online with SiamEZ and get bilingual support.",
+      th: "บริการรับส่งสนามบิน เดินทางในเมือง และเดินทางระหว่างจังหวัดทั่วไทยด้วยรถที่สะดวกสบาย จองออนไลน์กับ SiamEZ ได้ง่ายๆ พร้อมทีมงานดูแลทั้งภาษาไทยและอังกฤษตลอดทาง",
     },
     audience: {
       en: "Travelers and residents who need reliable airport pickup, city transport, or inter-city trips rather than arranging ad-hoc taxis.",
@@ -662,8 +662,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "บริการคนขับส่วนตัวในประเทศไทย",
     },
     description: {
-      en: "Hire a professional private driver in Thailand for daily use, business trips, or special occasions. Flexible packages with SiamEZ.",
-      th: "จ้างคนขับส่วนตัวมืออาชีพในไทยสำหรับใช้ประจำ ธุรกิจ หรือโอกาสพิเศษ แพ็กเกจยืดหยุ่นกับ SiamEZ",
+      en: "Hire a professional private driver in Thailand for daily use, business trips or special occasions. Flexible packages and easy online booking with SiamEZ.",
+      th: "จ้างคนขับรถส่วนตัวมืออาชีพในไทย สำหรับใช้งานประจำวัน เดินทางธุรกิจ หรือโอกาสพิเศษ เลือกแพ็กเกจได้ยืดหยุ่นตามความต้องการ จองออนไลน์กับ SiamEZ ได้ในไม่กี่นาที",
     },
     audience: {
       en: "Residents and visitors who want a dedicated driver for errands, business days, or events instead of driving themselves.",
@@ -704,8 +704,8 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       th: "จัดงานและเช่าสถานที่ในกรุงเทพฯ",
     },
     description: {
-      en: "Event planning and venue hire in Bangkok with SiamEZ and The Red Door Bkk — corporate events, private celebrations, and VIP bookings.",
-      th: "จัดงานและเช่าสถานที่ในกรุงเทพกับ SiamEZ และ The Red Door Bkk — งานองค์กร งานส่วนตัว และจอง VIP",
+      en: "Event planning and venue hire in Bangkok with SiamEZ and The Red Door Bkk: corporate events, private celebrations and VIP table bookings in a speakeasy setting.",
+      th: "วางแผนจัดงานและเช่าสถานที่ในกรุงเทพฯ กับ SiamEZ และ The Red Door Bkk ทั้งงานองค์กร งานฉลองส่วนตัว และจองโต๊ะ VIP ในบรรยากาศสปีคอีซี ทีมงานดูแลทุกรายละเอียด",
     },
     audience: {
       en: "Companies and private hosts planning a Bangkok event who want venue hire and coordination in one place.",

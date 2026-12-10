@@ -96,15 +96,15 @@ export function ReviewStep({
         <h2 className="text-xl font-bold tracking-tight text-siam-ink sm:text-2xl">
           Review your booking
         </h2>
-        <p className="mt-1.5 text-sm text-[#64748B]">
+        <p className="mt-1.5 text-sm text-siam-ink-subtle">
           Check your details before submitting.
         </p>
       </div>
 
-      <section className="rounded-2xl border border-[#DCE6F5] bg-white p-4 sm:p-5">
+      <section className="rounded-2xl border border-siam-line bg-white p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-siam-ink-subtle">
               Service
             </h3>
             <p className="mt-1 font-semibold text-siam-ink">{service.name}</p>
@@ -123,7 +123,7 @@ export function ReviewStep({
           <dl className="mt-3 space-y-2 text-sm">
             {serviceAnswers.map((entry) => (
               <div key={entry.label} className="flex justify-between gap-4">
-                <dt className="text-[#64748B]">{entry.label}</dt>
+                <dt className="text-siam-ink-subtle">{entry.label}</dt>
                 <dd className="text-right font-medium text-siam-ink">{entry.value}</dd>
               </div>
             ))}
@@ -132,9 +132,9 @@ export function ReviewStep({
       </section>
 
       {quote ? (
-        <section className="rounded-2xl border border-[#DCE6F5] bg-siam-surface/50 p-4 sm:p-5">
+        <section className="rounded-2xl border border-siam-line bg-siam-surface/50 p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-siam-ink-subtle">
               Pricing
             </h3>
             {onEditStep ? (
@@ -148,7 +148,7 @@ export function ReviewStep({
             ) : null}
           </div>
           <div className="mt-3 flex items-baseline justify-between gap-2">
-            <span className="text-sm text-[#64748B]">Total service fee</span>
+            <span className="text-sm text-siam-ink-subtle">Total service fee</span>
             <span className="text-lg font-bold text-siam-ink">
               {formatCurrency(quote.total, quote.currency)}
             </span>
@@ -163,18 +163,18 @@ export function ReviewStep({
           ) : null}
           {remaining != null && remaining > 0 ? (
             <div className="mt-2 flex items-baseline justify-between gap-2 text-sm">
-              <span className="text-[#64748B]">Remaining after license</span>
+              <span className="text-siam-ink-subtle">Remaining after license</span>
               <span className="font-medium text-siam-ink">
                 {formatCurrency(remaining, quote.currency)}
               </span>
             </div>
           ) : null}
           {!quoteAccepted ? (
-            <p className="mt-2 text-xs text-[#64748B]">Quote pending acceptance</p>
+            <p className="mt-2 text-xs text-siam-ink-subtle">Quote pending acceptance</p>
           ) : null}
         </section>
       ) : isFixed && priceAmount != null ? (
-        <section className="rounded-2xl border border-[#DCE6F5] bg-white p-4">
+        <section className="rounded-2xl border border-siam-line bg-white p-4">
           <p className="text-lg font-bold text-siam-blue">
             {formatCurrency(priceAmount, priceCurrency)}
           </p>
@@ -186,9 +186,9 @@ export function ReviewStep({
       )}
 
       {detailAnswers.length > 0 ? (
-        <section className="rounded-2xl border border-[#DCE6F5] bg-white p-4 sm:p-5">
+        <section className="rounded-2xl border border-siam-line bg-white p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-siam-ink-subtle">
               Booking details
             </h3>
             {onEditStep ? (
@@ -204,7 +204,7 @@ export function ReviewStep({
           <dl className="mt-3 space-y-2 text-sm">
             {detailAnswers.map((entry) => (
               <div key={entry.label} className="flex justify-between gap-4">
-                <dt className="text-[#64748B]">{entry.label}</dt>
+                <dt className="text-siam-ink-subtle">{entry.label}</dt>
                 <dd className="max-w-[60%] whitespace-pre-wrap text-right font-medium text-siam-ink">
                   {entry.value}
                 </dd>
@@ -215,8 +215,8 @@ export function ReviewStep({
       ) : null}
 
       {documents.length > 0 ? (
-        <section className="rounded-2xl border border-[#DCE6F5] bg-white p-4 sm:p-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+        <section className="rounded-2xl border border-siam-line bg-white p-4 sm:p-5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-siam-ink-subtle">
             Documents ({documents.length})
           </h3>
           <ul className="mt-2 space-y-1 text-sm text-siam-ink">

@@ -39,12 +39,6 @@ export async function generateMetadata({
     description: isThai
       ? "ค้นหาสำนักงานราชการไทยสำหรับใบขับขี่ ตรวจคนเข้าเมือง จดทะเบียนสมรส และงานราชการที่เกี่ยวข้อง"
       : "Find Thai government offices for licences, immigration, marriage registration, and related visits.",
-    keywords: [
-      "Thai government office directory",
-      "DLT office Bangkok",
-      "immigration office Thailand",
-      "Amphur marriage registration",
-    ],
   });
 }
 

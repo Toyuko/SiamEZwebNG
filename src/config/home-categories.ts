@@ -12,7 +12,10 @@ export type HomeCategoryTile = {
   labelKey: string;
   /** Lucide icon name */
   icon: string;
-  /** Solid tile background */
+  /**
+   * Tile background behind white 13–14px labels. Must keep ≥ 4.5:1 contrast with white
+   * (WCAG 1.4.3) — the 700-shade of each hue; the 500-shades failed (2.2–4.5:1).
+   */
   color: string;
   /** Link target: service detail, book flow, or directory */
   href: string;
@@ -25,7 +28,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "driver-license",
     labelKey: "driverLicense",
     icon: "Car",
-    color: "#F97316",
+    color: "#C2410C",
     href: "/services/driver-license",
     slug: "driver-license",
   },
@@ -33,7 +36,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "vehicle-registration",
     labelKey: "vehicleServices",
     icon: "ClipboardList",
-    color: "#EC4899",
+    color: "#BE185D",
     href: "/services/vehicle-registration",
     slug: "vehicle-registration",
   },
@@ -41,7 +44,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "marriage-registration",
     labelKey: "marriage",
     icon: "Heart",
-    color: "#EF4444",
+    color: "#B91C1C",
     href: "/services/marriage-registration",
     slug: "marriage-registration",
   },
@@ -49,7 +52,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "translation-services",
     labelKey: "translation",
     icon: "Languages",
-    color: "#8B5CF6",
+    color: "#7C3AED",
     href: "/services/translation-services",
     slug: "translation-services",
   },
@@ -57,7 +60,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "police-clearance",
     labelKey: "policeClearance",
     icon: "Shield",
-    color: "#16A34A",
+    color: "#15803D",
     href: "/services/police-clearance",
     slug: "police-clearance",
   },
@@ -73,7 +76,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "real-estate-services",
     labelKey: "realEstate",
     icon: "Building2",
-    color: "#06B6D4",
+    color: "#0E7490",
     href: "/services/real-estate-services",
     slug: "real-estate-services",
   },
@@ -81,7 +84,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "construction-handyman",
     labelKey: "construction",
     icon: "Wrench",
-    color: "#F59E0B",
+    color: "#B45309",
     href: "/services/construction-handyman",
     slug: "construction-handyman",
   },
@@ -89,7 +92,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "car-motorbike-finder",
     labelKey: "vehicleFinder",
     icon: "Search",
-    color: "#6366F1",
+    color: "#4F46E5",
     href: "/services/car-motorbike-finder-selling-service",
     slug: "car-motorbike-finder-selling-service",
   },
@@ -97,7 +100,7 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     id: "more",
     labelKey: "more",
     icon: "LayoutGrid",
-    color: "#1676FF",
+    color: "#1D4ED8",
     href: "/services",
   },
 ];

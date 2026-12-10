@@ -2,7 +2,7 @@
 
 import { Link, usePathname } from "@/i18n/navigation";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Menu,
   X,
@@ -112,10 +112,77 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
   const closeMenu = () => setOpen(false);
   const navEntries = visiblePublicNav();
 
+  // Mobile menu keyboard support (WCAG 2.1.2 / 2.4.3): Escape closes, Tab is trapped
+  // inside the open panel (toggle button included), focus returns to the toggle.
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
+  const closeMenuAndRefocus = useCallback(() => {
+    setOpen(false);
+    menuButtonRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const focusables = () =>
+      [
+        menuButtonRef.current,
+        ...Array.from(
+          menuPanelRef.current?.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          ) ?? []
+        ),
+      ].filter((el): el is HTMLElement => el != null);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMenuAndRefocus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (!items.includes(active as HTMLElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, closeMenuAndRefocus]);
+
+  // Close the panel when the route changes (e.g. after following a menu link).
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  // Language switch keeps the current page *and* its query (filters, search, tabs).
+  // Read from window rather than useSearchParams(): that hook would opt every
+  // statically generated public page out of SSR up to the nearest Suspense boundary.
+  // Re-read on route change, when the mobile menu opens and when the desktop switcher
+  // is hovered/focused, so client-side filter changes (replaceState) are picked up.
+  const [query, setQuery] = useState<Record<string, string>>({});
+  const refreshQuery = useCallback(() => {
+    setQuery(Object.fromEntries(new URLSearchParams(window.location.search)));
+  }, []);
+  useEffect(() => {
+    refreshQuery();
+  }, [pathname, open, refreshQuery]);
+  const localeSwitchHref = Object.keys(query).length ? { pathname, query } : pathname;
+
   return (
     <header className="sticky top-0 z-50 w-full bg-siam-navy text-white shadow-soft">
       {/* Slim utility bar */}
-      <div className="hidden border-b border-white/10 bg-[#041248] sm:block">
+      <div className="hidden border-b border-white/10 bg-siam-navy-deep sm:block">
         <div className="container mx-auto flex h-9 items-center justify-between gap-4 px-4 text-xs text-white/75">
           <p className="truncate">{t("topTagline")}</p>
           <div className="flex shrink-0 items-center gap-4">
@@ -151,10 +218,9 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
             priority
             className="h-9 w-auto brightness-0 invert sm:h-10"
           />
-          <span className="sr-only">{site.name}</span>
         </Link>
 
-        <nav className="hidden items-center gap-0.5 lg:flex">
+        <nav aria-label={t("mainNav")} className="hidden items-center gap-0.5 lg:flex">
           {navEntries.map((entry) => {
             if (entry.type === "link") {
               const active = isNavActive(entry, pathname);
@@ -212,17 +278,25 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <UnifiedSearchHeaderControl className="shrink-0 !border-white/20 !bg-white/10 !text-white hover:!border-siam-yellow/50 hover:!text-siam-yellow" />
+          <UnifiedSearchHeaderControl className="h-11 min-w-11 shrink-0 justify-center !border-white/20 !bg-white/10 !text-white hover:!border-siam-yellow/50 hover:!text-siam-yellow" />
 
-          <div className="relative hidden items-center gap-1 rounded-full border border-white/15 bg-white/10 p-1 sm:flex">
-            <Languages className="ml-1 h-3.5 w-3.5 text-white/70" aria-hidden />
+          <div
+            role="group"
+            aria-label={t("language")}
+            onPointerEnter={refreshQuery}
+            onFocus={refreshQuery}
+            className="relative hidden items-center gap-0.5 rounded-full border border-white/15 bg-white/10 p-0.5 sm:flex"
+          >
+            <Languages className="ml-1.5 h-3.5 w-3.5 text-white/70" aria-hidden />
             {LOCALES.map((loc) => (
               <Link
                 key={loc.code}
-                href={pathname}
+                href={localeSwitchHref}
                 locale={loc.code}
+                hrefLang={loc.code}
+                aria-current={locale === loc.code ? "true" : undefined}
                 className={cn(
-                  "rounded-full px-2 py-0.5 text-xs font-semibold transition-colors",
+                  "inline-flex h-10 min-w-10 items-center justify-center rounded-full px-2 text-xs font-semibold transition-colors",
                   locale === loc.code
                     ? "bg-siam-yellow text-siam-navy"
                     : "text-white/80 hover:text-white"
@@ -238,8 +312,8 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
               <DropdownMenuTrigger asChild className="hidden sm:flex">
                 <button
                   type="button"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-sm font-semibold text-white hover:bg-white/25"
-                  aria-label="User menu"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-sm font-semibold text-white hover:bg-white/25"
+                  aria-label={t("userMenu")}
                 >
                   {sessionUser.name?.[0]?.toUpperCase() ?? sessionUser.email[0].toUpperCase()}
                 </button>
@@ -270,7 +344,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
           ) : (
             <Link
               href="/login"
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white hover:bg-white/10 sm:inline-flex"
+              className="hidden h-11 w-11 items-center justify-center rounded-full border border-white/20 text-white hover:bg-white/10 sm:inline-flex"
               aria-label={t("login")}
             >
               <User className="h-4 w-4" />
@@ -285,25 +359,29 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
           </Button>
 
           <button
+            ref={menuButtonRef}
             type="button"
-            aria-label="Toggle menu"
+            aria-label={open ? t("closeMenu") : t("openMenu")}
             aria-expanded={open}
-            className="rounded-lg p-2 text-white hover:bg-white/10 lg:hidden"
+            aria-controls="public-mobile-menu"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden"
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {open ? <X className="h-6 w-6" aria-hidden /> : <Menu className="h-6 w-6" aria-hidden />}
           </button>
         </div>
       </div>
 
       {/* Mobile menu */}
       <div
+        id="public-mobile-menu"
+        ref={menuPanelRef}
         className={cn(
-          "border-t border-white/10 bg-siam-navy lg:hidden",
+          "max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 bg-siam-navy lg:hidden",
           open ? "block" : "hidden"
         )}
       >
-        <nav className="container mx-auto flex flex-col gap-1 px-4 py-4">
+        <nav aria-label={t("mobileNav")} className="container mx-auto flex flex-col gap-1 px-4 py-4">
           {navEntries.map((entry) => {
             if (entry.type === "link") {
               const active = isNavActive(entry, pathname);
@@ -312,7 +390,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
                   key={`${entry.labelKey}-${entry.href}-m`}
                   href={entry.href}
                   className={cn(
-                    "rounded-lg px-3 py-2.5 text-sm font-medium",
+                    "flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium",
                     active ? "bg-white/15 text-siam-yellow" : "text-white/90 hover:bg-white/10"
                   )}
                   onClick={closeMenu}
@@ -332,7 +410,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
                   type="button"
                   aria-expanded={expanded}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium",
+                    "flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium",
                     isGroupActive(entry.items, pathname)
                       ? "text-siam-yellow"
                       : "text-white/90 hover:bg-white/10"
@@ -353,7 +431,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
                           key={item.href}
                           href={item.href}
                           className={cn(
-                            "rounded-lg px-3 py-2 text-sm font-medium",
+                            "flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium",
                             active
                               ? "bg-white/15 text-siam-yellow"
                               : "text-white/75 hover:bg-white/10 hover:text-white"
@@ -374,10 +452,10 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
             {LOCALES.map((loc) => (
               <Link
                 key={loc.code}
-                href={pathname}
+                href={localeSwitchHref}
                 locale={loc.code}
                 className={cn(
-                  "flex-1 rounded-lg py-2 text-center text-sm font-semibold",
+                  "flex min-h-11 flex-1 items-center justify-center rounded-lg py-2 text-center text-sm font-semibold",
                   locale === loc.code
                     ? "bg-siam-yellow text-siam-navy"
                     : "bg-white/10 text-white"
@@ -393,14 +471,14 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
             <>
               <Link
                 href={accountHref}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-white/90 hover:bg-white/10"
+                className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium text-white/90 hover:bg-white/10"
                 onClick={closeMenu}
               >
                 {t("dashboard")}
               </Link>
               <Link
                 href={secondaryHref}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-white/90 hover:bg-white/10"
+                className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium text-white/90 hover:bg-white/10"
                 onClick={closeMenu}
               >
                 {secondaryLabel}
@@ -408,7 +486,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
               <form action={logout} className="mt-1">
                 <button
                   type="submit"
-                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-white/90 hover:bg-white/10"
+                  className="min-h-11 w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-white/90 hover:bg-white/10"
                 >
                   {t("logout")}
                 </button>
@@ -417,7 +495,7 @@ export function PublicHeader({ user = null }: PublicHeaderProps) {
           ) : (
             <Link
               href="/login"
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-white/90 hover:bg-white/10"
+              className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium text-white/90 hover:bg-white/10"
               onClick={closeMenu}
             >
               {t("login")}

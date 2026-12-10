@@ -20,7 +20,7 @@ export function BookingPromoPanel({
     <article className="relative overflow-hidden rounded-siam-xl bg-siam-navy p-6 text-white shadow-card sm:p-7">
       <div className="pointer-events-none absolute inset-0 opacity-30">
         <Image
-          src="/images/gallery/hero-home/hero-03.png"
+          src="/images/gallery/hero-home/hero-03-480.webp"
           alt=""
           fill
           sizes="400px"

@@ -42,12 +42,12 @@ export function ServiceCategoryGrid({
   labels,
 }: ServiceCategoryGridProps) {
   return (
-    <section className="bg-[#EEF5FF] py-12 sm:py-14">
+    <section className="bg-siam-surface py-12 sm:py-14">
       <div className="container mx-auto px-4">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold text-[#101C55] sm:text-3xl">{title}</h2>
-            <p className="mt-1 text-[#52648A]">{subtitle}</p>
+            <h2 className="text-2xl font-bold text-siam-ink sm:text-3xl">{title}</h2>
+            <p className="mt-1 text-siam-ink-muted">{subtitle}</p>
           </div>
           <Link
             href="/services"

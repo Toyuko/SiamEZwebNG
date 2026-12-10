@@ -12,7 +12,7 @@ export function CompactPriceGuide() {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-2xl border border-[#DCE6F5] bg-siam-surface/60">
+    <div className="rounded-2xl border border-siam-line bg-siam-surface/60">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -21,7 +21,7 @@ export function CompactPriceGuide() {
       >
         <div>
           <p className="text-sm font-semibold text-siam-ink">Quick price guide</p>
-          <p className="text-xs text-[#64748B]">Optional — your quote is calculated from your answers</p>
+          <p className="text-xs text-siam-ink-subtle">Optional — your quote is calculated from your answers</p>
         </div>
         <ChevronDown
           className={cn(
@@ -32,7 +32,7 @@ export function CompactPriceGuide() {
         />
       </button>
       {open ? (
-        <div className="border-t border-[#DCE6F5] px-4 py-4">
+        <div className="border-t border-siam-line px-4 py-4">
           <DriverLicensePriceGuide
             title={t("priceGuideTitle")}
             sections={

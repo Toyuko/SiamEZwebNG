@@ -56,7 +56,7 @@ export function QuoteConciergeAssist({
   };
 
   return (
-    <div className="rounded-2xl border border-[#DCE6F5] bg-siam-surface/40">
+    <div className="rounded-2xl border border-siam-line bg-siam-surface/40">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -76,8 +76,8 @@ export function QuoteConciergeAssist({
         />
       </button>
       {open ? (
-        <div className="border-t border-[#DCE6F5] px-4 py-3">
-          <p className="text-xs text-[#64748B]">
+        <div className="border-t border-siam-line px-4 py-3">
+          <p className="text-xs text-siam-ink-subtle">
             Optional — we&apos;ll fill matching fields. Pricing always uses SiamEZ rules.
           </p>
           <Textarea

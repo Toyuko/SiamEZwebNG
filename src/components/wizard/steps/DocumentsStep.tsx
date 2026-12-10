@@ -63,7 +63,7 @@ export function DocumentsStep({
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold tracking-tight text-siam-ink sm:text-2xl">{title}</h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">
+        <p className="mt-1.5 text-sm leading-relaxed text-siam-ink-subtle">
           {description ??
             "Upload required documents. Signed-in users store files for the booking; guests can continue with metadata."}
         </p>
@@ -82,7 +82,7 @@ export function DocumentsStep({
                   className={`flex w-full items-start gap-3 rounded-2xl border px-4 py-3.5 text-left text-sm transition-colors ${
                     selected
                       ? "border-siam-blue bg-siam-blue/5 ring-1 ring-siam-blue/30"
-                      : "border-[#DCE6F5] bg-white hover:border-siam-blue/40"
+                      : "border-siam-line bg-white hover:border-siam-blue/40"
                   }`}
                 >
                   {status === "done" ? (
@@ -94,11 +94,11 @@ export function DocumentsStep({
                     <span className="font-semibold text-siam-ink">
                       {req.label}
                       {req.required === false ? (
-                        <span className="ml-1 font-normal text-[#64748B]">(optional)</span>
+                        <span className="ml-1 font-normal text-siam-ink-subtle">(optional)</span>
                       ) : null}
                     </span>
                     {req.description ? (
-                      <span className="mt-0.5 block text-xs text-[#64748B]">
+                      <span className="mt-0.5 block text-xs text-siam-ink-subtle">
                         {req.description}
                       </span>
                     ) : null}
@@ -118,19 +118,19 @@ export function DocumentsStep({
       ) : null}
 
       <label
-        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#DCE6F5] bg-siam-surface/40 px-6 py-10 transition-colors hover:border-siam-blue hover:bg-siam-blue/5 ${
+        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-siam-line bg-siam-surface/40 px-6 py-10 transition-colors hover:border-siam-blue hover:bg-siam-blue/5 ${
           uploading ? "pointer-events-none opacity-60" : ""
         }`}
       >
         {uploading ? (
-          <Loader2 className="h-9 w-9 animate-spin text-[#64748B]" />
+          <Loader2 className="h-9 w-9 animate-spin text-siam-ink-subtle" />
         ) : (
           <Upload className="h-9 w-9 text-siam-blue" />
         )}
         <span className="text-sm font-semibold text-siam-ink">
           {uploading ? "Uploading…" : "Tap to upload receipt"}
         </span>
-        <span className="text-xs text-[#64748B]">PDF, JPG, PNG · up to 10MB</span>
+        <span className="text-xs text-siam-ink-subtle">PDF, JPG, PNG · up to 10MB</span>
         <input
           type="file"
           multiple
@@ -152,13 +152,13 @@ export function DocumentsStep({
           {documents.map((doc, idx) => (
             <li
               key={`${doc.documentId ?? doc.name}-${idx}`}
-              className="flex items-center justify-between rounded-2xl border border-[#DCE6F5] bg-white px-4 py-3"
+              className="flex items-center justify-between rounded-2xl border border-siam-line bg-white px-4 py-3"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <FileText className="h-5 w-5 shrink-0 text-siam-blue" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-siam-ink">{doc.name}</p>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-siam-ink-subtle">
                     {doc.size != null ? `${(doc.size / 1024).toFixed(1)} KB` : null}
                     {doc.uploadStatus === "uploaded" && doc.documentId ? " · uploaded" : null}
                     {doc.uploadStatus === "metadata" ? " · metadata only" : null}
@@ -170,7 +170,7 @@ export function DocumentsStep({
                 type="button"
                 onClick={() => onRemove(idx)}
                 disabled={uploading}
-                className="rounded-lg p-2 text-[#64748B] hover:bg-siam-surface hover:text-destructive"
+                className="rounded-lg p-2 text-siam-ink-subtle hover:bg-siam-surface hover:text-destructive"
                 aria-label="Remove file"
               >
                 <X className="h-4 w-4" />

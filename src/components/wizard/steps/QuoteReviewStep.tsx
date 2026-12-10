@@ -59,7 +59,7 @@ export function QuoteReviewStep({
         <h2 className="text-xl font-bold tracking-tight text-siam-ink sm:text-2xl">
           Your service
         </h2>
-        <p className="text-sm text-[#64748B]">{t("missingQuote")}</p>
+        <p className="text-sm text-siam-ink-subtle">{t("missingQuote")}</p>
         {onRecalculate ? (
           <Button type="button" variant="outline" onClick={onRecalculate} disabled={loading}>
             {t("recalculate")}
@@ -83,31 +83,31 @@ export function QuoteReviewStep({
         <h2 className="text-xl font-bold tracking-tight text-siam-ink sm:text-2xl">
           Your service
         </h2>
-        <p className="mt-1.5 text-sm text-[#64748B]">
+        <p className="mt-1.5 text-sm text-siam-ink-subtle">
           Here&apos;s what we recommend based on your answers.
         </p>
         <p className="mt-1 text-sm font-medium text-siam-ink">{serviceName}</p>
         {quote.quoteNumber ? (
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <p className="mt-0.5 text-xs text-siam-ink-subtle">
             {t("quoteNumber", { number: quote.quoteNumber })}
           </p>
         ) : null}
       </div>
 
       {isRange && quote.rangeMin != null && quote.rangeMax != null ? (
-        <div className="rounded-2xl border border-[#DCE6F5] bg-siam-surface/60 p-5">
+        <div className="rounded-2xl border border-siam-line bg-siam-surface/60 p-5">
           <p className="text-sm font-semibold text-siam-ink">Personalized quotation</p>
           <p className="mt-2 text-2xl font-bold text-siam-blue">
             {formatCurrency(quote.rangeMin, quote.currency)} –{" "}
             {formatCurrency(quote.rangeMax, quote.currency)}
           </p>
-          <p className="mt-2 text-sm text-[#64748B]">
+          <p className="mt-2 text-sm text-siam-ink-subtle">
             We&apos;ll review your details and confirm the final price.
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#DCE6F5] bg-white">
-          <ul className="divide-y divide-[#DCE6F5]">
+        <div className="overflow-hidden rounded-2xl border border-siam-line bg-white">
+          <ul className="divide-y divide-siam-line">
             {quote.lineItems.map((item) => (
               <li
                 key={item.id}
@@ -115,7 +115,7 @@ export function QuoteReviewStep({
               >
                 <div>
                   <p className="font-medium text-siam-ink">{item.label}</p>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-siam-ink-subtle">
                     {categoryLabel(item.category, t)}
                     {item.feeGuarantee === "estimated" ? ` · ${t("estimated")}` : ` · ${t("exact")}`}
                   </p>
@@ -126,7 +126,7 @@ export function QuoteReviewStep({
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-between border-t border-[#DCE6F5] bg-siam-surface/80 px-4 py-4">
+          <div className="flex items-center justify-between border-t border-siam-line bg-siam-surface/80 px-4 py-4">
             <p className="font-semibold text-siam-ink">
               {hasEstimated ? t("estimatedTotal") : t("total")}
             </p>
@@ -140,8 +140,8 @@ export function QuoteReviewStep({
       {!customRequired && plan ? (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[#DCE6F5] bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+            <div className="rounded-2xl border border-siam-line bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-siam-ink-subtle">
                 Total
               </p>
               <p className="mt-1 text-lg font-bold text-siam-ink">
@@ -156,26 +156,26 @@ export function QuoteReviewStep({
                 {formatCurrency(payToday, quote.currency)}
               </p>
               {plan.required_upfront_costs > 0 ? (
-                <p className="mt-1 text-xs text-[#64748B]">
+                <p className="mt-1 text-xs text-siam-ink-subtle">
                   {t("includesUpfront", {
                     amount: formatCurrency(plan.required_upfront_costs, quote.currency),
                   })}
                 </p>
               ) : null}
             </div>
-            <div className="rounded-2xl border border-[#DCE6F5] bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
+            <div className="rounded-2xl border border-siam-line bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-siam-ink-subtle">
                 Remaining
               </p>
               <p className="mt-1 text-lg font-bold text-siam-ink">
                 {formatCurrency(remaining, quote.currency)}
               </p>
-              <p className="mt-1 text-xs text-[#64748B]">After you get your license</p>
+              <p className="mt-1 text-xs text-siam-ink-subtle">After you get your license</p>
             </div>
           </div>
 
           {plan.milestones.length > 0 ? (
-            <div className="rounded-2xl border border-[#DCE6F5] p-4">
+            <div className="rounded-2xl border border-siam-line p-4">
               <h3 className="text-sm font-semibold text-siam-ink">{t("paymentPlanTitle")}</h3>
               <ol className="mt-3 space-y-2">
                 {plan.milestones.map((m, i) => (
@@ -183,7 +183,7 @@ export function QuoteReviewStep({
                     <div>
                       <p className="font-medium text-siam-ink">{m.name}</p>
                       {m.description ? (
-                        <p className="text-xs text-[#64748B]">{m.description}</p>
+                        <p className="text-xs text-siam-ink-subtle">{m.description}</p>
                       ) : null}
                     </div>
                     <p className="shrink-0 font-semibold">
@@ -197,15 +197,15 @@ export function QuoteReviewStep({
 
           <div className="rounded-2xl border border-siam-blue/15 bg-siam-blue/5 px-4 py-3">
             <p className="text-sm font-semibold text-siam-ink">{t("whyTitle")}</p>
-            <p className="mt-1 text-sm text-[#64748B]">{plan.reason || t(copy.whyLow)}</p>
+            <p className="mt-1 text-sm text-siam-ink-subtle">{plan.reason || t(copy.whyLow)}</p>
             {plan.customer_message ? (
-              <p className="mt-2 text-xs text-[#64748B]">{plan.customer_message}</p>
+              <p className="mt-2 text-xs text-siam-ink-subtle">{plan.customer_message}</p>
             ) : null}
           </div>
         </>
       ) : null}
 
-      <p className="text-xs text-[#64748B]">
+      <p className="text-xs text-siam-ink-subtle">
         {t("validUntil", {
           date: validUntil.toLocaleDateString(undefined, {
             year: "numeric",

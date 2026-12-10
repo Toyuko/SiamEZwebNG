@@ -25,11 +25,6 @@ export async function generateMetadata({
     description: isThai
       ? "ดูคอนโด บ้าน และเช่าในไทยกับ SiamEZ — ช่วยชาวต่างชาติซื้อ ขาย เช่า หรือลงทุนพร้อมทีมท้องถิ่น"
       : "Browse condos, houses, and rentals in Thailand. SiamEZ helps foreigners buy, sell, rent, or invest with local support.",
-    keywords: [
-      "Real estate Thailand for foreigners",
-      "Buy condo Thailand",
-      "Rent property Thailand",
-    ],
   });
 }
 

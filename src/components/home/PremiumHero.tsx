@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { site } from "@/config/site";
 import {
@@ -22,6 +22,8 @@ type PremiumHeroProps = {
     selectLabel: string;
     selectPlaceholder: string;
     continueLabel: string;
+    stepsLabel: string;
+    selectError: string;
     steps: [string, string, string];
     trustLabels: [string, string, string];
   };
@@ -41,10 +43,11 @@ export function PremiumHero({
 }: PremiumHeroProps) {
   return (
     <section className="relative overflow-hidden bg-hero-gradient text-white">
-      {/* Soft atmosphere — single optimized image, no multi-slide LCP hit */}
+      {/* Soft atmosphere — single decorative image (LCP). images.unoptimized is on, so
+          serve a pre-encoded WebP (61 KB vs 177 KB PNG) rather than the original. */}
       <div className="pointer-events-none absolute inset-0">
         <Image
-          src="/images/gallery/hero-home/hero-01.png"
+          src="/images/gallery/hero-home/hero-01-768.webp"
           alt=""
           fill
           priority
@@ -83,20 +86,16 @@ export function PremiumHero({
                 <ArrowRight className="h-5 w-5" aria-hidden />
               </Link>
             </Button>
-            {secondaryCta.external ? (
-              <a
-                href={secondaryCta.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-14 items-center justify-center gap-2 rounded-siam-md border-2 border-white/40 bg-white/10 px-6 text-base font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-              >
-                {secondaryCta.label}
-              </a>
-            ) : (
-              <Button asChild variant="outline" size="xl" className="border-white text-white hover:bg-white/10">
+            <Button asChild variant="secondaryOnDark" size="xl">
+              {secondaryCta.external ? (
+                <a href={secondaryCta.href} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-5 w-5" aria-hidden />
+                  {secondaryCta.label}
+                </a>
+              ) : (
                 <Link href={secondaryCta.href}>{secondaryCta.label}</Link>
-              </Button>
-            )}
+              )}
+            </Button>
           </div>
 
           <p className="mt-4 text-xs text-white/60">{site.name} · {site.tagline}</p>
@@ -109,6 +108,8 @@ export function PremiumHero({
             selectLabel={booking.selectLabel}
             selectPlaceholder={booking.selectPlaceholder}
             continueLabel={booking.continueLabel}
+            stepsLabel={booking.stepsLabel}
+            selectError={booking.selectError}
             steps={booking.steps}
             trustLabels={booking.trustLabels}
             services={services}

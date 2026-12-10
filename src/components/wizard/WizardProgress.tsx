@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { WizardStepConfig } from "@/config/wizards/types";
 import {
   currentStageIndex,
@@ -14,31 +15,33 @@ interface WizardProgressProps {
 }
 
 export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
+  const t = useTranslations("booking");
   const stages = resolveProgressStages(steps);
   const stageIndex = currentStageIndex(steps, currentIndex);
   const current = stages[stageIndex];
   const progressPct =
     stages.length <= 1 ? 100 : Math.round((stageIndex / (stages.length - 1)) * 100);
+  const stepText = t("stepOf", { current: stageIndex + 1, total: stages.length });
 
   return (
-    <nav aria-label="Booking progress" className="w-full">
+    <nav aria-label={t("progressLabel")} className="w-full">
       {/* Mobile: compact bar + step label */}
       <div className="sm:hidden">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-siam-ink">
-            {current?.label ?? "Booking"}
+            {current?.label ?? t("bookingFallback")}
           </p>
-          <p className="text-xs font-medium text-[#64748B]">
-            Step {stageIndex + 1} of {stages.length}
+          <p className="text-xs font-medium text-siam-ink-subtle">
+            {stepText}
           </p>
         </div>
         <div
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#DCE6F5]"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-siam-line"
           role="progressbar"
           aria-valuenow={stageIndex + 1}
           aria-valuemin={1}
           aria-valuemax={stages.length}
-          aria-label={`Step ${stageIndex + 1} of ${stages.length}`}
+          aria-label={stepText}
         >
           <div
             className="h-full rounded-full bg-siam-blue transition-[width] duration-200 ease-out"
@@ -53,23 +56,27 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
           const isCompleted = index < stageIndex;
           const isCurrent = index === stageIndex;
           return (
-            <li key={stage.id} className="flex min-w-0 flex-1 items-center gap-1">
+            <li
+              key={stage.id}
+              aria-current={isCurrent ? "step" : undefined}
+              className="flex min-w-0 flex-1 items-center gap-1"
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <span
                   className={cn(
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
                     isCompleted && "bg-siam-blue text-white",
                     isCurrent && "bg-siam-blue text-white ring-4 ring-siam-blue/15",
-                    !isCompleted && !isCurrent && "bg-[#DCE6F5] text-[#64748B]"
+                    !isCompleted && !isCurrent && "bg-siam-line text-siam-ink-subtle"
                   )}
-                  aria-current={isCurrent ? "step" : undefined}
+                  aria-hidden
                 >
                   {isCompleted ? <Check className="h-3.5 w-3.5" aria-hidden /> : index + 1}
                 </span>
                 <span
                   className={cn(
                     "truncate text-xs font-semibold md:text-sm",
-                    isCurrent || isCompleted ? "text-siam-ink" : "text-[#64748B]"
+                    isCurrent || isCompleted ? "text-siam-ink" : "text-siam-ink-subtle"
                   )}
                 >
                   {stage.label}
@@ -79,7 +86,7 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
                 <div
                   className={cn(
                     "mx-1 h-0.5 min-w-[0.75rem] flex-1 rounded-full",
-                    index < stageIndex ? "bg-siam-blue" : "bg-[#DCE6F5]"
+                    index < stageIndex ? "bg-siam-blue" : "bg-siam-line"
                   )}
                   aria-hidden
                 />

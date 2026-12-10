@@ -1,6 +1,7 @@
 import { Link } from "@/i18n/navigation";
 import { ChevronRight } from "lucide-react";
 import { PublicImage } from "@/components/ui/public-image";
+import { cardImageSrc } from "@/lib/images/optimized";
 
 interface ServiceDetailHeroProps {
   title: string;
@@ -54,8 +55,10 @@ export function ServiceDetailHero({
         <div className="absolute inset-0">
           {imageUrl ? (
             <PublicImage
-              src={imageUrl}
-              alt={title}
+              // Decorative backdrop under a dark overlay (the H1 carries the title).
+              // The 800px WebP derivative is ~60% lighter than the poster PNG.
+              src={cardImageSrc(imageUrl)}
+              alt=""
               fill
               className="object-cover"
               style={imagePosition ? { objectPosition: imagePosition } : undefined}
