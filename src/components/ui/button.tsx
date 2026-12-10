@@ -1,5 +1,7 @@
-"use client";
-
+// No "use client": this file must stay server-compatible. When it was a client
+// component, <Button asChild><Link/></Button> used from a Server Component received a
+// serialized child that failed isValidElement, so it rendered <button><a> (nested
+// interactive elements, two tab stops). Keep it free of hooks and browser APIs.
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";

@@ -17,6 +17,10 @@ type HeroBookingWidgetProps = {
   selectLabel: string;
   selectPlaceholder: string;
   continueLabel: string;
+  /** Accessible name for the step list. */
+  stepsLabel: string;
+  /** Shown (and announced) when Continue is pressed without a service. */
+  selectError: string;
   steps: [string, string, string];
   trustLabels: [string, string, string];
   services: BookingWidgetService[];
@@ -29,6 +33,8 @@ export function HeroBookingWidget({
   selectLabel,
   selectPlaceholder,
   continueLabel,
+  stepsLabel,
+  selectError,
   steps,
   trustLabels,
   services,
@@ -49,6 +55,7 @@ export function HeroBookingWidget({
     const selected = selectRef.current?.value || slug;
     if (!selected) {
       setError(true);
+      selectRef.current?.focus();
       return;
     }
     setSlug(selected);
@@ -70,10 +77,15 @@ export function HeroBookingWidget({
         <p className="mt-1 text-sm text-siam-ink-muted">{subtitle}</p>
       </div>
 
-      <ol className="mb-5 flex items-center gap-2" aria-label="Booking steps">
+      <ol className="mb-5 flex items-center gap-2" aria-label={stepsLabel}>
         {steps.map((label, index) => (
-          <li key={label} className="flex flex-1 flex-col items-center gap-1.5">
+          <li
+            key={label}
+            aria-current={index === 0 ? "step" : undefined}
+            className="flex flex-1 flex-col items-center gap-1.5"
+          >
             <span
+              aria-hidden
               className={cn(
                 "flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold",
                 index === 0
@@ -83,7 +95,12 @@ export function HeroBookingWidget({
             >
               {index + 1}
             </span>
-            <span className="text-[11px] font-medium text-siam-ink-muted sm:text-xs">
+            <span
+              className={cn(
+                "text-center text-xs font-medium",
+                index === 0 ? "text-siam-ink" : "text-siam-ink-muted"
+              )}
+            >
               {label}
             </span>
           </li>
@@ -108,9 +125,10 @@ export function HeroBookingWidget({
           }}
           className={cn(
             "h-12 w-full appearance-none rounded-siam-md border bg-siam-surface/60 pl-10 pr-8 text-sm text-siam-ink outline-none transition-colors focus:border-siam-blue focus:ring-2 focus:ring-siam-blue/20",
-            error ? "border-red-500" : "border-siam-surface-pale"
+            error ? "border-red-600" : "border-siam-surface-pale"
           )}
           aria-invalid={error}
+          aria-describedby={error ? "hero-book-service-error" : undefined}
         >
           <option value="">{selectPlaceholder}</option>
           {options.map((service) => (
@@ -120,6 +138,15 @@ export function HeroBookingWidget({
           ))}
         </select>
       </div>
+      {error ? (
+        <p
+          id="hero-book-service-error"
+          role="alert"
+          className="-mt-2 mb-4 text-sm font-medium text-red-700"
+        >
+          {selectError}
+        </p>
+      ) : null}
 
       <Button
         type="button"

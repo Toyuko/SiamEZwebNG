@@ -135,7 +135,13 @@
     "publicProfile": "โปรไฟล์สาธารณะ",
     "logout": "ออกจากระบบ",
     "realEstate": "อสังหาริมทรัพย์",
-    "askSiamEz": "ถาม SiamEZ"
+    "askSiamEz": "ถาม SiamEZ",
+    "openMenu": "เปิดเมนู",
+    "closeMenu": "ปิดเมนู",
+    "userMenu": "เมนูบัญชี",
+    "language": "ภาษา",
+    "mainNav": "เมนูหลัก",
+    "mobileNav": "เมนูบนมือถือ"
   },
   "unifiedSearch": {
     "openAria": "เปิดค้นหาทั้งเว็บไซต์",
@@ -513,7 +519,9 @@
       "step3": "ยืนยัน",
       "trustQuick": "จองรวดเร็ว",
       "trustSecure": "ชำระเงินปลอดภัย",
-      "trustConfirm": "ได้รับการยืนยัน"
+      "trustConfirm": "ได้รับการยืนยัน",
+      "stepsLabel": "ขั้นตอนการจอง",
+      "selectError": "กรุณาเลือกบริการก่อนดำเนินการต่อ"
     },
     "promo": {
       "title": "ต้องการความช่วยเหลือ? จองบริการวันนี้!",
@@ -1332,7 +1340,8 @@
       "author": "David Lee",
       "role": "นักเดินทางบ่อย",
       "initials": "DL"
-    }
+    },
+    "starsLabel": "ให้คะแนน {count} จาก 5"
   },
   "booking": {
     "book": "จอง: {name}",
@@ -1512,7 +1521,15 @@
       "next": "ถัดไป",
       "submit": "ส่งคำขอจอง",
       "submitting": "กำลังส่ง..."
-    }
+    },
+    "progressLabel": "ความคืบหน้าการจอง",
+    "stepOf": "ขั้นตอนที่ {current} จาก {total}",
+    "bookingFallback": "การจอง",
+    "headerLabel": "การจอง · {service}",
+    "help": "ช่วยเหลือ",
+    "helpLabel": "ช่วยเหลือ: ส่งอีเมลถึง SiamEZ",
+    "exit": "ออก",
+    "leaveConfirm": "ออกจากการจองนี้หรือไม่? ความคืบหน้าของคุณถูกบันทึกไว้ในอุปกรณ์นี้ คุณกลับมาทำต่อได้ภายหลัง"
   },
   "portal": {
     "portalName": "บัญชีของฉัน",

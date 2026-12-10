@@ -22,6 +22,8 @@ type PremiumHeroProps = {
     selectLabel: string;
     selectPlaceholder: string;
     continueLabel: string;
+    stepsLabel: string;
+    selectError: string;
     steps: [string, string, string];
     trustLabels: [string, string, string];
   };
@@ -110,6 +112,8 @@ export function PremiumHero({
             selectLabel={booking.selectLabel}
             selectPlaceholder={booking.selectPlaceholder}
             continueLabel={booking.continueLabel}
+            stepsLabel={booking.stepsLabel}
+            selectError={booking.selectError}
             steps={booking.steps}
             trustLabels={booking.trustLabels}
             services={services}

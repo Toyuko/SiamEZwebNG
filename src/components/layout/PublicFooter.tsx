@@ -11,7 +11,7 @@
  * Owner-approved non-visual changes (2026-12-10, AUDIT.md §4): rendered as a server
  * component (click tracking lives in the TrackedContactLink island), so the footer
  * no longer hydrates on every page; column headings are h2 (were h4, skipping levels);
- * copyright no longer prints "Ltd..".
+ * copyright no longer prints "Ltd.."; social icons have 44px hit areas.
  *
  * If you need to restore the original design:
  * git checkout HEAD -- src/components/layout/PublicFooter.tsx
@@ -67,42 +67,42 @@ export async function PublicFooter() {
             <p className="text-sm leading-relaxed text-white/85">
               {tSite("tagline")}. {tSite("taglineFull")}
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-1">
               <a
                 href={site.social.facebook}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Facebook className="h-5 w-5" />
+                <Facebook className="h-5 w-5" aria-hidden />
               </a>
               <a
                 href={site.social.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Instagram className="h-5 w-5" />
+                <Instagram className="h-5 w-5" aria-hidden />
               </a>
               <a
                 href={site.social.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LinkedIn"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Linkedin className="h-5 w-5" />
+                <Linkedin className="h-5 w-5" aria-hidden />
               </a>
               <a
                 href={site.social.youtube}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="YouTube"
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <Youtube className="h-5 w-5" />
+                <Youtube className="h-5 w-5" aria-hidden />
               </a>
               {site.social.tiktok && (
                 <a
@@ -110,9 +110,10 @@ export async function PublicFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"
-                  className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
                 >
                   <svg
+                    aria-hidden
                     className="h-5 w-5"
                     fill="currentColor"
                     viewBox="0 0 24 24"
@@ -130,9 +131,9 @@ export async function PublicFooter() {
                 event="whatsapp_clicked"
                 source="footer"
                 includeHref={false}
-                className="rounded-lg p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                <MessageCircle className="h-5 w-5" />
+                <MessageCircle className="h-5 w-5" aria-hidden />
               </TrackedContactLink>
             </div>
           </div>
@@ -147,7 +148,7 @@ export async function PublicFooter() {
                   includeHref={false}
                   className="flex items-center gap-2 text-sm text-white/85 transition hover:text-siam-yellow"
                 >
-                  <Mail className="h-4 w-4 shrink-0" />
+                  <Mail className="h-4 w-4 shrink-0" aria-hidden />
                   {site.email}
                 </TrackedContactLink>
               </li>
@@ -159,7 +160,7 @@ export async function PublicFooter() {
                   includeHref={false}
                   className="flex items-center gap-2 text-sm text-white/85 transition hover:text-siam-yellow"
                 >
-                  <Phone className="h-4 w-4 shrink-0" />
+                  <Phone className="h-4 w-4 shrink-0" aria-hidden />
                   {site.phone}
                 </TrackedContactLink>
               </li>
@@ -173,7 +174,7 @@ export async function PublicFooter() {
                   includeHref={false}
                   className="flex items-center gap-2 text-sm text-white/85 transition hover:text-siam-yellow"
                 >
-                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden />
                   LINE: {site.line}
                 </TrackedContactLink>
               </li>

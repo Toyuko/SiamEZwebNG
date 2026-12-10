@@ -141,6 +141,8 @@ export default async function HomePage({
           selectLabel: t("bookingWidget.selectLabel"),
           selectPlaceholder: t("bookingWidget.selectPlaceholder"),
           continueLabel: t("bookingWidget.continue"),
+          stepsLabel: t("bookingWidget.stepsLabel"),
+          selectError: t("bookingWidget.selectError"),
           steps: [
             t("bookingWidget.step1"),
             t("bookingWidget.step2"),
@@ -218,6 +220,7 @@ export default async function HomePage({
       <HomeTestimonials
         title={tTestimonials("title")}
         viewAllLabel={tCommon("learnMoreLink")}
+        starsLabel={tTestimonials.raw("starsLabel") as string}
         reviews={GOOGLE_BUSINESS_REVIEWS}
       />
 

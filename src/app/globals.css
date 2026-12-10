@@ -143,6 +143,25 @@ body {
   font-feature-settings: "rlig" 1, "calt" 1;
 }
 
+/*
+ * Baseline keyboard focus indicator (WCAG 2.4.7 / 2.4.11). `:where()` keeps
+ * specificity at zero and the rules sit in the base layer, so components that
+ * draw their own ring (`focus-visible:ring-*` / `outline-none`) still win.
+ * Dark brand surfaces (header, footer, hero, promo) get the yellow variant
+ * because the blue outline disappears on navy.
+ */
+@layer base {
+  :where(a, button, summary, select, input, textarea, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid var(--siam-blue);
+    outline-offset: 2px;
+  }
+
+  :where(.bg-siam-navy, .bg-siam-blue-dark, .bg-hero-gradient)
+    :where(a, button, summary, [role="button"], [tabindex]):focus-visible {
+    outline-color: var(--siam-yellow);
+  }
+}
+
 @keyframes heroCrossfade {
   0% {
     opacity: 0;

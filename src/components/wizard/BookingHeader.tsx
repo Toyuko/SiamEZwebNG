@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { HelpCircle, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
 import { site } from "@/config/site";
 
 interface BookingHeaderProps {
@@ -13,13 +14,12 @@ interface BookingHeaderProps {
 }
 
 export function BookingHeader({ serviceSlug, serviceName, dirty }: BookingHeaderProps) {
+  const t = useTranslations("booking");
   const exitHref = `/services/${serviceSlug}`;
 
   const handleExit = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!dirty) return;
-    const ok = window.confirm(
-      "Leave this booking? Your progress is saved on this device, so you can come back later."
-    );
+    const ok = window.confirm(t("leaveConfirm"));
     if (!ok) e.preventDefault();
   };
 
@@ -40,7 +40,7 @@ export function BookingHeader({ serviceSlug, serviceName, dirty }: BookingHeader
               {site.name}
             </p>
             <p className="truncate text-[11px] text-[#64748B] sm:text-xs">
-              Booking · {serviceName}
+              {t("headerLabel", { service: serviceName })}
             </p>
           </div>
         </Link>
@@ -48,18 +48,19 @@ export function BookingHeader({ serviceSlug, serviceName, dirty }: BookingHeader
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <a
             href={`mailto:${site.email}`}
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium text-[#64748B] transition-colors hover:bg-siam-surface hover:text-siam-blue sm:px-3 sm:text-sm"
+            aria-label={t("helpLabel")}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium text-[#64748B] transition-colors hover:bg-siam-surface hover:text-siam-blue sm:px-3 sm:text-sm"
           >
             <HelpCircle className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Help</span>
+            <span className="hidden sm:inline">{t("help")}</span>
           </a>
           <Link
             href={exitHref}
             onClick={handleExit}
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold text-siam-ink transition-colors hover:bg-siam-surface sm:px-3 sm:text-sm"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-semibold text-siam-ink transition-colors hover:bg-siam-surface sm:px-3 sm:text-sm"
           >
             <X className="h-4 w-4" aria-hidden />
-            <span>Exit</span>
+            <span>{t("exit")}</span>
           </Link>
         </div>
       </div>

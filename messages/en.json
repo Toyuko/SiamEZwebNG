@@ -135,7 +135,13 @@
     "publicProfile": "Public profile",
     "logout": "Logout",
     "realEstate": "Real Estate",
-    "askSiamEz": "Ask SiamEZ"
+    "askSiamEz": "Ask SiamEZ",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "userMenu": "Account menu",
+    "language": "Language",
+    "mainNav": "Main navigation",
+    "mobileNav": "Mobile navigation"
   },
   "unifiedSearch": {
     "openAria": "Open site search",
@@ -513,7 +519,9 @@
       "step3": "Confirm",
       "trustQuick": "Quick Booking",
       "trustSecure": "Secure Payment",
-      "trustConfirm": "Confirmation"
+      "trustConfirm": "Confirmation",
+      "stepsLabel": "Booking steps",
+      "selectError": "Please choose a service to continue."
     },
     "promo": {
       "title": "Need Help? Book Your Service Today!",
@@ -1332,7 +1340,8 @@
       "author": "David Lee",
       "role": "Frequent Traveler",
       "initials": "DL"
-    }
+    },
+    "starsLabel": "Rated {count} out of 5"
   },
   "booking": {
     "book": "Book: {name}",
@@ -1512,7 +1521,15 @@
       "next": "Next",
       "submit": "Submit booking",
       "submitting": "Submitting..."
-    }
+    },
+    "progressLabel": "Booking progress",
+    "stepOf": "Step {current} of {total}",
+    "bookingFallback": "Booking",
+    "headerLabel": "Booking · {service}",
+    "help": "Help",
+    "helpLabel": "Help: email SiamEZ",
+    "exit": "Exit",
+    "leaveConfirm": "Leave this booking? Your progress is saved on this device, so you can come back later."
   },
   "portal": {
     "portalName": "My Account",

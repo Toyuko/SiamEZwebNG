@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { WizardStepConfig } from "@/config/wizards/types";
 import {
   currentStageIndex,
@@ -14,22 +15,24 @@ interface WizardProgressProps {
 }
 
 export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
+  const t = useTranslations("booking");
   const stages = resolveProgressStages(steps);
   const stageIndex = currentStageIndex(steps, currentIndex);
   const current = stages[stageIndex];
   const progressPct =
     stages.length <= 1 ? 100 : Math.round((stageIndex / (stages.length - 1)) * 100);
+  const stepText = t("stepOf", { current: stageIndex + 1, total: stages.length });
 
   return (
-    <nav aria-label="Booking progress" className="w-full">
+    <nav aria-label={t("progressLabel")} className="w-full">
       {/* Mobile: compact bar + step label */}
       <div className="sm:hidden">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-siam-ink">
-            {current?.label ?? "Booking"}
+            {current?.label ?? t("bookingFallback")}
           </p>
           <p className="text-xs font-medium text-[#64748B]">
-            Step {stageIndex + 1} of {stages.length}
+            {stepText}
           </p>
         </div>
         <div
@@ -38,7 +41,7 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
           aria-valuenow={stageIndex + 1}
           aria-valuemin={1}
           aria-valuemax={stages.length}
-          aria-label={`Step ${stageIndex + 1} of ${stages.length}`}
+          aria-label={stepText}
         >
           <div
             className="h-full rounded-full bg-siam-blue transition-[width] duration-200 ease-out"
@@ -53,7 +56,11 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
           const isCompleted = index < stageIndex;
           const isCurrent = index === stageIndex;
           return (
-            <li key={stage.id} className="flex min-w-0 flex-1 items-center gap-1">
+            <li
+              key={stage.id}
+              aria-current={isCurrent ? "step" : undefined}
+              className="flex min-w-0 flex-1 items-center gap-1"
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <span
                   className={cn(
@@ -62,7 +69,7 @@ export function WizardProgress({ steps, currentIndex }: WizardProgressProps) {
                     isCurrent && "bg-siam-blue text-white ring-4 ring-siam-blue/15",
                     !isCompleted && !isCurrent && "bg-[#DCE6F5] text-[#64748B]"
                   )}
-                  aria-current={isCurrent ? "step" : undefined}
+                  aria-hidden
                 >
                   {isCompleted ? <Check className="h-3.5 w-3.5" aria-hidden /> : index + 1}
                 </span>
