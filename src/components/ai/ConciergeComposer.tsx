@@ -89,6 +89,8 @@ export function ConciergeComposer({ locale, disabled, onSend, labels }: Props) {
             }
           }}
           rows={1}
+          /* Matches CONCIERGE_MAX_MESSAGE_CHARS enforced on the server. */
+          maxLength={2000}
           placeholder={labels.placeholder}
           disabled={disabled}
           className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none ring-siam-blue focus:ring-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white"

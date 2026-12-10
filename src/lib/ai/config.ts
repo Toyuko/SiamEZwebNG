@@ -42,7 +42,13 @@ export function getConciergeLlmApiKey(): string | null {
 }
 
 export function getConciergeModel(): string {
-  return process.env.AI_CONCIERGE_MODEL?.trim() || "gpt-4o-mini";
+  const model = process.env.AI_CONCIERGE_MODEL?.trim() || "gpt-4o-mini";
+  // Vercel AI Gateway addresses models as "<provider>/<model>" (e.g. "openai/gpt-4o-mini").
+  // A bare OpenAI id would be rejected there, so prefix it when the gateway is in use.
+  if (hasAiGatewayKey() && !model.includes("/")) {
+    return `openai/${model}`;
+  }
+  return model;
 }
 
 export const CONCIERGE_SESSION_STORAGE_KEY = "siamez.concierge.session.v1";

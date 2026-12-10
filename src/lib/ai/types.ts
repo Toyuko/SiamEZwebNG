@@ -62,7 +62,15 @@ export type ConciergeReply = {
   goalChange?: GoalChangeSignal;
   /** Bullet explanations attached to the reply */
   explanations?: string[];
+  /**
+   * Set when the reply is a degraded fallback the customer should know about:
+   * `llm_unavailable` — AI configured but failed this turn (catalog reply instead);
+   * `rate_limited` — too many messages in a short window.
+   */
+  notice?: ConciergeNotice;
 };
+
+export type ConciergeNotice = "llm_unavailable" | "rate_limited";
 
 export type ConciergeQuickAction = {
   id: string;
