@@ -14,10 +14,30 @@ env:
   VERCEL_PROJECT_ID: prj_RbOMeoZeEcePysM95PRJGhiBDuO6
 
 jobs:
+  # `secrets` is not available in a job-level `if:` (only github/needs/vars/inputs are),
+  # so `if: secrets.VERCEL_TOKEN != ''` made the whole file invalid and every push
+  # failed before any job ran. Check the secret inside a step and expose a flag instead.
+  check-token:
+    runs-on: ubuntu-latest
+    outputs:
+      has-token: ${{ steps.check.outputs.has-token }}
+    steps:
+      - id: check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ]; then
+            echo "has-token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has-token=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::VERCEL_TOKEN is not set; skipping CLI deploy (native Vercel Git deploys still run)."
+          fi
+
   deploy:
+    needs: check-token
     runs-on: ubuntu-latest
     # Skip until VERCEL_TOKEN is set in GitHub repo secrets (native Vercel Git deploys still work).
-    if: ${{ secrets.VERCEL_TOKEN != '' }}
+    if: needs.check-token.outputs.has-token == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
