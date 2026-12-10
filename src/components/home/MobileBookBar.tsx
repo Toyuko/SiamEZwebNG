@@ -30,7 +30,11 @@ export function MobileBookBar({
 }: MobileBookBarProps) {
   const payload = (where: string) => (slug ? { slug, source: where } : { source: where });
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-siam-surface-pale bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgb(6_26_92/0.12)] backdrop-blur md:hidden">
+    // data-mobile-book-bar: globals.css lifts the Chatwoot bubble above this bar.
+    // light-only: the bar is a white surface in every theme, so keep light text tokens.
+    <div
+      data-mobile-book-bar
+      className="light-only fixed inset-x-0 bottom-0 z-40 border-t border-siam-surface-pale bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgb(6_26_92/0.12)] backdrop-blur md:hidden">
       <div className="flex gap-2">
         <Link
           href={href}

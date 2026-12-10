@@ -66,7 +66,7 @@ export function PopularServicesSection({
                 </div>
               </div>
               {service.priceAmount != null && (
-                <p className="mt-3 text-sm font-medium text-siam-blue">
+                <p className="mt-3 text-sm font-medium text-siam-blue dark:text-siam-blue-on-dark">
                   {fromLabel} {formatCurrency(service.priceAmount, service.priceCurrency ?? "THB")}
                 </p>
               )}

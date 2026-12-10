@@ -71,7 +71,7 @@ export function ServicePageExtras({
               <li key={related}>
                 <Link
                   href={`/services/${related}`}
-                  className="inline-flex rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-siam-blue hover:border-siam-blue hover:bg-siam-blue/5 dark:border-gray-700 dark:bg-gray-800 dark:text-siam-blue-light"
+                  className="inline-flex rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-siam-blue hover:border-siam-blue hover:bg-siam-blue/5 dark:border-gray-700 dark:bg-gray-800 dark:text-siam-blue-on-dark"
                 >
                   {serviceDisplayNames[related]}
                 </Link>
@@ -81,7 +81,7 @@ export function ServicePageExtras({
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="inline-flex rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-siam-blue hover:border-siam-blue hover:bg-siam-blue/5 dark:border-gray-700 dark:bg-gray-800 dark:text-siam-blue-light"
+                  className="inline-flex rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-siam-blue hover:border-siam-blue hover:bg-siam-blue/5 dark:border-gray-700 dark:bg-gray-800 dark:text-siam-blue-on-dark"
                 >
                   {item.label}
                 </Link>
@@ -124,7 +124,7 @@ export function ServicePageExtras({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => trackEvent("line_clicked", { source: "service_extras", slug })}
-            className="inline-flex h-11 items-center justify-center rounded-lg border border-siam-blue/30 bg-white px-5 text-sm font-semibold text-siam-blue hover:bg-siam-blue/5 dark:bg-gray-900 dark:text-siam-blue-light"
+            className="inline-flex h-11 items-center justify-center rounded-lg border border-siam-blue/30 bg-white px-5 text-sm font-semibold text-siam-blue hover:bg-siam-blue/5 dark:bg-gray-900 dark:text-siam-blue-on-dark"
           >
             {labels.lineCta ?? `LINE ${site.line}`}
           </a>

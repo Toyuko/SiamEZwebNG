@@ -63,6 +63,7 @@
   --siam-ink-muted: #52648a;
   --siam-ink-subtle: #64748b; /* 4.76:1 on white — secondary labels */
   --siam-line: #dce6f5;
+  --siam-blue-on-dark: #8ab4f8; /* brand blue as text on dark surfaces: 6.9:1 on #1e293b */
 
   /* Shared geometry & feedback */
   --radius-sm: 0.5rem;
@@ -127,7 +128,7 @@
 [data-theme="night"] {
   --background: #0f2744;
   --foreground: #e2e8f0;
-  --muted: #94a3b8;
+  --muted: #a1b0c4; /* 5.3:1 on --card (#94a3b8 was 4.49:1) */
   --card: #1e3a5f;
   --card-foreground: #e2e8f0;
   --border: #2d5a87;
@@ -197,6 +198,14 @@ body {
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+/* Chatwoot's bubble sits at bottom: 20px, under the sticky mobile Book/LINE bar
+   (below md). Lift it above the bar; the stacked concierge FAB is at bottom-44. */
+@media (max-width: 767px) {
+  body:has([data-mobile-book-bar]) .woot-widget-bubble {
+    bottom: 6rem !important;
   }
 }
 

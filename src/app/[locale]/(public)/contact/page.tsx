@@ -71,12 +71,12 @@ export default async function ContactPage({
               source="contact_page"
               className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm transition hover:border-siam-blue hover:shadow-md"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue dark:text-siam-blue-on-dark">
                 <Mail className="h-6 w-6" />
               </div>
               <div>
                 <p className="font-semibold text-foreground">{t("emailUs")}</p>
-                <p className="text-siam-blue">{site.email}</p>
+                <p className="text-siam-blue dark:text-siam-blue-on-dark">{site.email}</p>
               </div>
             </TrackedContactLink>
             <TrackedContactLink
@@ -85,12 +85,12 @@ export default async function ContactPage({
               source="contact_page"
               className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm transition hover:border-siam-blue hover:shadow-md"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue dark:text-siam-blue-on-dark">
                 <Phone className="h-6 w-6" />
               </div>
               <div>
                 <p className="font-semibold text-foreground">{t("callUs")}</p>
-                <p className="text-siam-blue">{site.phone}</p>
+                <p className="text-siam-blue dark:text-siam-blue-on-dark">{site.phone}</p>
               </div>
             </TrackedContactLink>
             <TrackedContactLink
@@ -101,12 +101,12 @@ export default async function ContactPage({
               rel="noopener noreferrer"
               className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm transition hover:border-siam-blue hover:shadow-md"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue dark:text-siam-blue-on-dark">
                 <MessageCircle className="h-6 w-6" />
               </div>
               <div>
                 <p className="font-semibold text-foreground">{t("lineOfficial")}</p>
-                <p className="text-siam-blue">{site.line}</p>
+                <p className="text-siam-blue dark:text-siam-blue-on-dark">{site.line}</p>
               </div>
             </TrackedContactLink>
             <TrackedContactLink
@@ -117,13 +117,13 @@ export default async function ContactPage({
               rel="noopener noreferrer"
               className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 shadow-sm transition hover:border-siam-blue hover:shadow-md"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-siam-blue/10 text-siam-blue dark:text-siam-blue-on-dark">
                 <MapPin className="h-6 w-6" />
               </div>
               <div>
                 <p className="font-semibold text-foreground">{t("visitUs")}</p>
-                <p className="text-siam-blue">{site.address.line1}</p>
-                <p className="text-siam-blue">{site.address.line2}</p>
+                <p className="text-siam-blue dark:text-siam-blue-on-dark">{site.address.line1}</p>
+                <p className="text-siam-blue dark:text-siam-blue-on-dark">{site.address.line2}</p>
                 <p className="mt-1 text-sm text-muted">{t("openInMaps")}</p>
               </div>
             </TrackedContactLink>
@@ -142,7 +142,7 @@ export default async function ContactPage({
         </div>
         <p className="mt-8 text-center text-muted">
           {t("preferBookOnline")}{" "}
-          <Link href="/portal" className="font-medium text-siam-blue hover:underline">
+          <Link href="/portal" className="font-medium text-siam-blue hover:underline dark:text-siam-blue-on-dark">
             {tCommon("goToClientPortal")}
           </Link>
         </p>
