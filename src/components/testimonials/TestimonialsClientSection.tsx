@@ -110,7 +110,7 @@ export function TestimonialsClientSection({
             >
               <CardContent className="flex h-full flex-col p-6">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-siam-blue">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-siam-blue dark:text-siam-blue-on-dark">
                     {testimonial.service}
                   </div>
                   <PlatformBadge

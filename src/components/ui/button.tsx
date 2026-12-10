@@ -15,10 +15,10 @@ const buttonVariants = cva(
         primary:
           "bg-siam-yellow text-siam-navy hover:bg-siam-yellow-light focus-visible:ring-siam-yellow shadow-soft hover:shadow-card",
         outline:
-          "border-2 border-siam-blue text-siam-blue bg-transparent hover:bg-siam-blue/10 focus-visible:ring-siam-blue",
+          "border-2 border-siam-blue text-siam-blue bg-transparent hover:bg-siam-blue/10 focus-visible:ring-siam-blue dark:border-siam-blue-on-dark dark:text-siam-blue-on-dark",
         secondary: "bg-siam-gray text-white hover:bg-siam-gray-light focus-visible:ring-siam-gray",
         ghost: "hover:bg-siam-surface focus-visible:ring-siam-blue",
-        link: "text-siam-blue underline-offset-4 hover:underline",
+        link: "text-siam-blue underline-offset-4 hover:underline dark:text-siam-blue-on-dark",
         navy: "bg-siam-navy text-white hover:bg-siam-blue-mid focus-visible:ring-siam-navy",
         /**
          * Secondary CTA on dark/brand surfaces (hero, promo): "Chat on LINE".

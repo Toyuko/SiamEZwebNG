@@ -134,7 +134,7 @@ export function ServiceDirectoryGrid({
 
       {/* Customer journey */}
       <div className="rounded-xl border border-siam-blue/20 bg-siam-blue/5 p-4 dark:border-siam-blue/30 dark:bg-siam-blue/10">
-        <p className="text-sm font-semibold text-siam-blue">{journeyTitle}</p>
+        <p className="text-sm font-semibold text-siam-blue dark:text-siam-blue-on-dark">{journeyTitle}</p>
         <ol className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground sm:text-sm">
           {journeySteps.map((step, i) => (
             <li key={i} className="flex items-center gap-1">

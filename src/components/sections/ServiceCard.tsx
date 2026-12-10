@@ -94,7 +94,7 @@ export function ServiceCard({
         </p>
         {processingTime ? (
           <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
-            <Clock className="h-3.5 w-3.5 shrink-0 text-siam-blue" aria-hidden />
+            <Clock className="h-3.5 w-3.5 shrink-0 text-siam-blue dark:text-siam-blue-on-dark" aria-hidden />
             <span>
               {processingTimeLabel ? `${processingTimeLabel}: ` : ""}
               {processingTime}
@@ -103,7 +103,7 @@ export function ServiceCard({
         ) : null}
         {requirementsSummary ? (
           <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground sm:text-sm">
-            <FileCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-siam-blue" aria-hidden />
+            <FileCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-siam-blue dark:text-siam-blue-on-dark" aria-hidden />
             <span className="line-clamp-2">
               {requirementsLabel ? `${requirementsLabel}: ` : ""}
               {requirementsSummary}
@@ -111,7 +111,7 @@ export function ServiceCard({
           </p>
         ) : null}
         {priceAmount != null && priceLabel && (
-          <p className="mt-3 text-sm font-medium text-siam-blue">
+          <p className="mt-3 text-sm font-medium text-siam-blue dark:text-siam-blue-on-dark">
             {priceLabel} {formatCurrency(priceAmount, priceCurrency ?? "THB")}
           </p>
         )}
@@ -128,7 +128,7 @@ export function ServiceCard({
             <Button
               asChild
               variant="outline"
-              className="min-h-[44px] flex-1 border-siam-blue text-siam-blue hover:bg-siam-blue/10 dark:border-siam-blue dark:text-siam-blue dark:hover:bg-siam-blue/20"
+              className="min-h-[44px] flex-1 border-siam-blue text-siam-blue hover:bg-siam-blue/10 dark:border-siam-blue-on-dark dark:text-siam-blue-on-dark dark:hover:bg-siam-blue/20"
             >
               <Link href={`/services/${slug}`} onClick={onDetailsClick}>
                 {detailsLabel}
@@ -140,7 +140,7 @@ export function ServiceCard({
             target="_blank"
             rel="noopener noreferrer"
             onClick={onLineClick}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#06C755]/40 bg-[#06C755]/5 px-3 text-xs font-medium text-[#06C755] hover:bg-[#06C755]/10 sm:text-sm"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#06C755]/40 bg-[#06C755]/5 px-3 text-xs font-medium text-[#057A34] hover:bg-[#06C755]/10 dark:text-[#06C755] sm:text-sm"
           >
             <MessageCircle className="h-4 w-4" aria-hidden />
             {lineLabel} {site.line}

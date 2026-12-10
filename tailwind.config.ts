@@ -45,6 +45,8 @@ const config: Config = {
             dark: "var(--siam-blue-dark)",
             bright: "var(--siam-blue-bright)",
             mid: "var(--siam-blue-mid)",
+            // Brand blue as *text* on dark-theme surfaces (globals.css): use as `dark:text-siam-blue-on-dark`.
+            "on-dark": "var(--siam-blue-on-dark)",
           },
           yellow: {
             DEFAULT: "var(--siam-yellow)",

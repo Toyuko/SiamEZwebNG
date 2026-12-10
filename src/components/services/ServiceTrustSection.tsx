@@ -28,11 +28,11 @@ export function ServiceTrustSection({ title, subtitle, items }: ServiceTrustSect
             >
               <div className="mb-3 text-siam-yellow">{item.icon}</div>
               <h3 className="font-semibold">{item.title}</h3>
-              <p className="mt-2 text-sm text-white/85">{item.text}</p>
+              <p className="mt-2 text-sm text-white">{item.text}</p>
             </div>
           ))}
         </div>
-        <p className="mt-8 text-center text-sm text-white/80">
+        <p className="mt-8 text-center text-sm text-white/90">
           <MessageCircle className="mr-1 inline h-4 w-4" aria-hidden />
           LINE {site.line} · {site.phone}
         </p>

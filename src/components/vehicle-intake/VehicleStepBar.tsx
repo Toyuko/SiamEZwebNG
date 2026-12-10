@@ -15,7 +15,7 @@ export function VehicleStepBar({
   return (
     <div className="mb-6">
       <div className="mb-2 flex items-center justify-between text-sm">
-        <span className="font-medium text-siam-blue">{label}</span>
+        <span className="font-medium text-siam-blue dark:text-siam-blue-on-dark">{label}</span>
         <span className="text-muted">
           {current + 1}/{total}
         </span>

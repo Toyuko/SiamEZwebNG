@@ -68,22 +68,22 @@ export default async function PartnerPage({
         </h2>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <Link href="/services/driver-license" className="text-siam-blue hover:underline">
+            <Link href="/services/driver-license" className="text-siam-blue hover:underline dark:text-siam-blue-on-dark">
               {isThai ? "ใบขับขี่ไทยสำหรับชาวต่างชาติ" : "Thai driver's licence for foreigners"}
             </Link>
           </li>
           <li>
-            <Link href="/services/marriage-registration" className="text-siam-blue hover:underline">
+            <Link href="/services/marriage-registration" className="text-siam-blue hover:underline dark:text-siam-blue-on-dark">
               {isThai ? "จดทะเบียนสมรสในไทย" : "Marriage registration in Thailand"}
             </Link>
           </li>
           <li>
-            <Link href="/services/translation-services" className="text-siam-blue hover:underline">
+            <Link href="/services/translation-services" className="text-siam-blue hover:underline dark:text-siam-blue-on-dark">
               {isThai ? "แปลเอกสารรับรองและรับรอง MFA" : "Certified translation and MFA legalization"}
             </Link>
           </li>
           <li>
-            <Link href="/services/vehicle-registration" className="text-siam-blue hover:underline">
+            <Link href="/services/vehicle-registration" className="text-siam-blue hover:underline dark:text-siam-blue-on-dark">
               {isThai ? "จดทะเบียนรถและการหารถ" : "Vehicle registration and vehicle finder"}
             </Link>
           </li>
@@ -102,7 +102,7 @@ export default async function PartnerPage({
             : `Contact us at ${site.email} or LINE ${site.line} to discuss partnership details.`}
         </p>
         <p>
-          <Link href="/contact" className="font-semibold text-siam-blue hover:underline">
+          <Link href="/contact" className="font-semibold text-siam-blue hover:underline dark:text-siam-blue-on-dark">
             {isThai ? "ไปที่หน้าติดต่อ" : "Go to the contact page"}
           </Link>
         </p>

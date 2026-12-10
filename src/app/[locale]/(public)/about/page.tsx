@@ -68,7 +68,7 @@ export default async function AboutPage({
         <ul className="mt-6 grid gap-2 sm:grid-cols-2">
           {serviceSlugs.map((slug) => (
             <li key={slug}>
-              <Link href={`/services/${slug}`} className="text-siam-blue hover:underline">
+              <Link href={`/services/${slug}`} className="text-siam-blue hover:underline dark:text-siam-blue-on-dark">
                 {serviceDisplayNames[slug]}
               </Link>
             </li>

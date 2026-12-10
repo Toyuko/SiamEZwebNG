@@ -771,7 +771,9 @@ function WizardEngineInner({
   if (!currentStep) return null;
 
   return (
-    <div className="min-h-[100dvh] bg-[linear-gradient(180deg,#EEF5FF_0%,#FFFFFF_42%)]">
+    // light-only: the wizard is a light design (white cards, light gradient) in every
+    // theme; without it dark-theme text tokens land pale-on-white (see globals.css).
+    <div className="light-only min-h-[100dvh] bg-[linear-gradient(180deg,#EEF5FF_0%,#FFFFFF_42%)]">
       <BookingHeader
         serviceSlug={serviceSlug}
         serviceName={service.name}

@@ -116,122 +116,130 @@ export default async function HomePage({
         ]}
       />
 
-      <PremiumHero
-        headlineBefore={tHero("headlineBefore")}
-        headlineHighlight={tHero("headlineHighlight")}
-        headlineAfter={tHero("headlineAfter")}
-        subline={tHero("subline")}
-        trustItems={[
-          tHero("trust1"),
-          tHero("trust2"),
-          tHero("trust3"),
-          tHero("trust4"),
-        ]}
-        primaryCta={{
-          label: tHero("primaryCta"),
-          href: "/services",
-        }}
-        secondaryCta={{
-          label: tHero("lineCta"),
-          href: site.lineUrl,
-          external: true,
-        }}
-        booking={{
-          title: t("bookingWidget.title"),
-          subtitle: t("bookingWidget.subtitle"),
-          selectLabel: t("bookingWidget.selectLabel"),
-          selectPlaceholder: t("bookingWidget.selectPlaceholder"),
-          continueLabel: t("bookingWidget.continue"),
-          stepsLabel: t("bookingWidget.stepsLabel"),
-          selectError: t("bookingWidget.selectError"),
-          steps: [
-            t("bookingWidget.step1"),
-            t("bookingWidget.step2"),
-            t("bookingWidget.step3"),
-          ],
-          trustLabels: [
-            t("bookingWidget.trustQuick"),
-            t("bookingWidget.trustSecure"),
-            t("bookingWidget.trustConfirm"),
-          ],
-        }}
-        services={widgetServices}
-      />
+      {/*
+        light-only: the homepage is a light design (white / pale-blue sections and cards)
+        in every theme. Without it, dark-theme `dark:` styles and the dark page background
+        showed through between sections (navy-on-navy headings, Lighthouse 2026-12-10).
+        Header and footer keep following the theme.
+      */}
+      <div className="light-only bg-background text-foreground">
+        <PremiumHero
+          headlineBefore={tHero("headlineBefore")}
+          headlineHighlight={tHero("headlineHighlight")}
+          headlineAfter={tHero("headlineAfter")}
+          subline={tHero("subline")}
+          trustItems={[
+            tHero("trust1"),
+            tHero("trust2"),
+            tHero("trust3"),
+            tHero("trust4"),
+          ]}
+          primaryCta={{
+            label: tHero("primaryCta"),
+            href: "/services",
+          }}
+          secondaryCta={{
+            label: tHero("lineCta"),
+            href: site.lineUrl,
+            external: true,
+          }}
+          booking={{
+            title: t("bookingWidget.title"),
+            subtitle: t("bookingWidget.subtitle"),
+            selectLabel: t("bookingWidget.selectLabel"),
+            selectPlaceholder: t("bookingWidget.selectPlaceholder"),
+            continueLabel: t("bookingWidget.continue"),
+            stepsLabel: t("bookingWidget.stepsLabel"),
+            selectError: t("bookingWidget.selectError"),
+            steps: [
+              t("bookingWidget.step1"),
+              t("bookingWidget.step2"),
+              t("bookingWidget.step3"),
+            ],
+            trustLabels: [
+              t("bookingWidget.trustQuick"),
+              t("bookingWidget.trustSecure"),
+              t("bookingWidget.trustConfirm"),
+            ],
+          }}
+          services={widgetServices}
+        />
 
-      <TrustBar
-        items={[
-          [t("trustBar.easyTitle"), t("trustBar.easyText")],
-          [t("trustBar.localTitle"), t("trustBar.localText")],
-          [t("trustBar.trustedTitle"), t("trustBar.trustedText")],
-          [t("trustBar.supportTitle"), t("trustBar.supportText")],
-        ]}
-      />
+        <TrustBar
+          items={[
+            [t("trustBar.easyTitle"), t("trustBar.easyText")],
+            [t("trustBar.localTitle"), t("trustBar.localText")],
+            [t("trustBar.trustedTitle"), t("trustBar.trustedText")],
+            [t("trustBar.supportTitle"), t("trustBar.supportText")],
+          ]}
+        />
 
-      <DisclaimerBanner text={tDisclaimer("text")} />
+        <DisclaimerBanner text={tDisclaimer("text")} />
 
-      <ServiceCategoryGrid
-        title={t("servicesTitle")}
-        subtitle={t("servicesSubtitle")}
-        viewAllLabel={tCommon("viewAllServices")}
-        labels={categoryLabels}
-      />
+        <ServiceCategoryGrid
+          title={t("servicesTitle")}
+          subtitle={t("servicesSubtitle")}
+          viewAllLabel={tCommon("viewAllServices")}
+          labels={categoryLabels}
+        />
 
-      <WhyChooseStrip
-        title={tWhy("title")}
-        subtitle={tWhy("subtitle")}
-        items={[
-          { title: tWhy("easyOnlineTitle"), text: tWhy("easyOnlineText") },
-          { title: tWhy("trustedProsTitle"), text: tWhy("trustedProsText") },
-          { title: tWhy("multilingualTitle"), text: tWhy("multilingualText") },
-          { title: tWhy("localKnowledgeTitle"), text: tWhy("localKnowledgeText") },
-        ]}
-      />
+        <WhyChooseStrip
+          title={tWhy("title")}
+          subtitle={tWhy("subtitle")}
+          items={[
+            { title: tWhy("easyOnlineTitle"), text: tWhy("easyOnlineText") },
+            { title: tWhy("trustedProsTitle"), text: tWhy("trustedProsText") },
+            { title: tWhy("multilingualTitle"), text: tWhy("multilingualText") },
+            { title: tWhy("localKnowledgeTitle"), text: tWhy("localKnowledgeText") },
+          ]}
+        />
 
-      <section className="bg-siam-surface/40 py-12 sm:py-14">
-        <div className="container mx-auto grid gap-8 px-4 lg:grid-cols-[1.4fr_0.9fr]">
-          <FeaturedServicesRow
-            title={t("featuredTitle")}
-            subtitle={t("featuredSubtitle")}
-            viewAllLabel={tCommon("viewAllServices")}
-            learnMoreLabel={tCommon("learnMoreLink")}
-            fromLabel={tServices("from")}
-            services={featuredWithImages}
-          />
-          <div className="flex flex-col gap-4">
-            <BookingPromoPanel
-              title={t("promo.title")}
-              text={t("promo.text")}
-              ctaLabel={t("promo.cta")}
-              features={[
-                t("bookingWidget.trustQuick"),
-                t("bookingWidget.trustSecure"),
-                t("bookingWidget.trustConfirm"),
-              ]}
+        <section className="bg-siam-surface/40 py-12 sm:py-14">
+          <div className="container mx-auto grid gap-8 px-4 lg:grid-cols-[1.4fr_0.9fr]">
+            <FeaturedServicesRow
+              title={t("featuredTitle")}
+              subtitle={t("featuredSubtitle")}
+              viewAllLabel={tCommon("viewAllServices")}
+              learnMoreLabel={tCommon("learnMoreLink")}
+              fromLabel={tServices("from")}
+              services={featuredWithImages}
             />
-            <TrackBookingPanel
-              title={t("track.title")}
-              text={t("track.text")}
-              ctaLabel={t("track.cta")}
-            />
+            <div className="flex flex-col gap-4">
+              <BookingPromoPanel
+                title={t("promo.title")}
+                text={t("promo.text")}
+                ctaLabel={t("promo.cta")}
+                features={[
+                  t("bookingWidget.trustQuick"),
+                  t("bookingWidget.trustSecure"),
+                  t("bookingWidget.trustConfirm"),
+                ]}
+              />
+              <TrackBookingPanel
+                title={t("track.title")}
+                text={t("track.text")}
+                ctaLabel={t("track.cta")}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <HomeTestimonials
-        title={tTestimonials("title")}
-        viewAllLabel={tCommon("learnMoreLink")}
-        starsLabel={tTestimonials.raw("starsLabel") as string}
-        reviews={GOOGLE_BUSINESS_REVIEWS}
-      />
+        <HomeTestimonials
+          title={tTestimonials("title")}
+          viewAllLabel={tCommon("learnMoreLink")}
+          starsLabel={tTestimonials.raw("starsLabel") as string}
+          reviews={GOOGLE_BUSINESS_REVIEWS}
+        />
 
-      <CoverageSection
-        title={tSeo("coverageTitle")}
-        body={tSeo("coverageBody")}
-        officeLabel={tSeo("officeLabel")}
-        servicesLabel={tCommon("viewServices")}
-        contactLabel={tCommon("contactUs")}
-      />
+        <CoverageSection
+          title={tSeo("coverageTitle")}
+          body={tSeo("coverageBody")}
+          officeLabel={tSeo("officeLabel")}
+          servicesLabel={tCommon("viewServices")}
+          contactLabel={tCommon("contactUs")}
+        />
 
+      </div>
       <MobileBookBarSpacer />
       <MobileBookBar label={tHero("primaryCta")} />
     </>
