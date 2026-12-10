@@ -162,3 +162,31 @@ Severity: **H** = hurts conversion, ranking or WCAG conformance site-wide; **M**
 4. `ui:` D1–D4, D6, D7
 
 After each: `npm run build`, `npm run lint` (project), `npm run typecheck`, `npm test`. At the end: the same Lighthouse matrix, plus JSON-LD extraction and validation.
+
+---
+
+## Results (2026-12-10, after commits 234ee60..4661342)
+
+Local production build (`next start`, port 3100), Lighthouse 12 via `npx lighthouse@12`, default mobile/desktop presets.
+Same pages and same machine as the baseline. One run per cell, so mobile perf varies by about ±5.
+
+| Page | Mobile P/A/BP/SEO before → after | Desktop P/A/BP/SEO before → after | Mobile LCP |
+|---|---|---|---|
+| /en | 62/87/79/92 → **74/100/79/92** | 89/90/78/92 → **99/100/78/92** | 10.8 → 4.9 s |
+| /th | 54/87/79/92 → **73/100/79/92** | 91/90/78/92 → **98/100/78/92** | 6.9 → 5.4 s |
+| /en/services/driver-license | 70/99/79/92 → **75/100/79/92** | 90/99/78/92 → **99/100/78/92** | 7.4 → 4.8 s |
+| /th/services/driver-license | 62/99/79/92 → **74/100/79/92** | 92/99/78/92 → **99/100/78/92** | 6.6 → 4.9 s |
+| /en/book/driver-license | 68/96/79/66 → **85/100/79/66** | 100/100/78/66 → 100/100/78/66 | 8.3 → 3.7 s |
+| /th/book/driver-license | 82/96/79/66 → **85/100/79/66** | 100/100/78/66 → 100/100/78/66 | 3.5 → 3.7 s |
+
+- Local SEO 92: the canonical points to https://siam-ez.com (correct in production). Live baseline SEO was 100.
+- Booking SEO 66: the booking pages are intentionally `noindex`.
+- BP 78/79: Google Ads third-party cookie from the GTM container (out of scope).
+- Live scores are not re-measured: the changes are not deployed.
+
+JSON-LD validated in the built HTML:
+- all blocks parse;
+- required properties are present;
+- no AggregateRating, Review or Rating;
+- BreadcrumbList is on every indexable inner page;
+- Organization now has `logo`.
