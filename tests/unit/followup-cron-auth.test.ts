@@ -78,6 +78,12 @@ describe("followup-reminders cron auth", () => {
     vi.doMock("@/lib/follow-ups/queries", () => ({
       syncOverdueStatuses: vi.fn(),
     }));
+    // The route dynamically imports the DLT appointment reminders; without this mock
+    // it reaches Prisma, and CI (no database) fails with PrismaClientInitializationError.
+    const sendDltReminders = vi.fn().mockResolvedValue(0);
+    vi.doMock("@/lib/dlt-package/service", () => ({
+      sendDueDltReminders: sendDltReminders,
+    }));
 
     const { GET } = await import("@/app/api/cron/followup-reminders/route");
     const req = new Request("http://localhost/api/cron/followup-reminders", {
@@ -87,6 +93,8 @@ describe("followup-reminders cron auth", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
+    expect(body.dltAppointments).toBe(0);
     expect(processDue).toHaveBeenCalled();
+    expect(sendDltReminders).toHaveBeenCalled();
   });
 });
