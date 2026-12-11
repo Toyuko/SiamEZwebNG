@@ -22,7 +22,6 @@ import {
   isConciergeLlmConfigured,
 } from "@/lib/ai/config";
 import { adaptConciergeReply } from "@/lib/ai/adapt-reply";
-import { attachRecommendations } from "@/lib/ai/chat";
 import { detectConciergeIntent } from "@/lib/ai/intents";
 import {
   formatJourneySummary,
@@ -35,14 +34,36 @@ import { applyConciergeOrchestration } from "@/lib/ai/orchestrate";
 import { buildRuleBasedReply } from "@/lib/ai/rule-replies";
 import {
   buildConciergeSystemPrompt,
+  extractReplyTags,
   sanitizeConciergeContent,
 } from "@/lib/ai/sanitize-reply";
 import {
   getSearchableCatalog,
   getServiceBySlug,
-  searchCatalogServices,
+  matchCatalogServices,
 } from "@/lib/ai/recommend";
 import { bookingPathForSlug } from "@/lib/ai/tools/search-services";
+import { matchServiceIntents } from "@/lib/ai/service-intents";
+import {
+  detectFactsFocus,
+  formatServiceFactsForPrompt,
+  getServiceFacts,
+} from "@/lib/ai/service-knowledge";
+import { ensureBookingNextStep } from "@/lib/ai/next-step";
+import {
+  bookingStatusUnavailableReply,
+  buildBookingStatusReply,
+  isBookingStatusQuestion,
+} from "@/lib/ai/booking-status";
+import { getCasesByUserId } from "@/data-access/case";
+import { groundSuggestionReasons } from "@/lib/ai/ground-reasons";
+import { buildSafetyReply } from "@/lib/ai/safety-replies";
+import {
+  appendHandoffOffer,
+  dedupeDeepLinks,
+  detectHandoffReason,
+  isFullEscalation,
+} from "@/lib/ai/handoff";
 import { openListingTool } from "@/lib/ai/tools/open-link";
 import { recommendTool } from "@/lib/ai/tools/recommend";
 import { searchUnifiedTool } from "@/lib/ai/tools/search-unified";
@@ -349,7 +370,17 @@ export async function generateConciergeReply(
 
   const searchDeepLinks = await buildSearchDeepLinks(userMessage, locale);
   const intent = detectConciergeIntent(userMessage);
-  const catalogMatches = searchCatalogServices(userMessage, locale, 4);
+  let catalogMatches = matchCatalogServices(userMessage, locale, 4);
+  // Follow-ups like "how much?" / "what documents?" refer to the previous topic.
+  if (catalogMatches.length === 0 && detectFactsFocus(userMessage).size > 0) {
+    const previousUserTurn = messages
+      .slice(0, -1)
+      .reverse()
+      .find((m) => m.role === "user");
+    if (previousUserTurn) {
+      catalogMatches = matchCatalogServices(previousUserTurn.content, locale, 4);
+    }
+  }
 
   if (isQuotePaymentQuestion(userMessage)) {
     const quoteReply = await buildStoredQuotePaymentReply({
@@ -388,9 +419,28 @@ export async function generateConciergeReply(
     catalogMatches.length > 0 ||
     searchDeepLinks.length > 0 ||
     MARKETPLACE_SEARCH_RE.test(userMessage);
+  // Once the service is recognised from the sentence, keyword cross-sell must not
+  // pull in unrelated services or journeys ("car" in a licence question → vehicle
+  // registration; "condo" in a leak question → Moving to Thailand). Listings stay.
+  const intentHits = matchServiceIntents(userMessage);
+  const recognisedSlugs = new Set(
+    intentHits.filter((h) => h.score === intentHits[0]?.score).map((h) => h.slug)
+  );
   const engineSuggestions: RecommendationSuggestion[] = messageIsOnTopic
-    ? rec.suggestions
+    ? groundSuggestionReasons(
+        rec.suggestions,
+        locale,
+        (recContextListings ?? []).some((l) => l.source === "view")
+      ).filter(
+        (s) =>
+          recognisedSlugs.size === 0 ||
+          s.kind === "listing" ||
+          (s.kind === "service" && recognisedSlugs.has(s.id))
+      )
     : [];
+
+  /** Set when the model tags its reply with [[handoff]]. */
+  let modelRequestedHandoff = false;
 
   async function finalizeReply(reply: ConciergeReply): Promise<ConciergeReply> {
     let next = reply;
@@ -412,7 +462,26 @@ export async function generateConciergeReply(
       hasCustomerHistory: hasCustomerHistory && messageIsOnTopic,
     });
     // Orchestration builds fresh reply objects; keep the degraded-mode flag.
-    return reply.notice ? { ...adapted, notice: reply.notice } : adapted;
+    const withNextStep = ensureBookingNextStep(
+      adapted,
+      userMessage,
+      locale,
+      catalogMatches.length > 0 &&
+        adapted.recommendations.some((r) => catalogMatches.some((m) => m.slug === r.slug))
+    );
+    // Urgent / complex cases (or the model's own flag): answer, then offer a person.
+    const handoffReason = detectHandoffReason(userMessage);
+    let out = withNextStep;
+    if (!isFullEscalation(handoffReason) && (handoffReason || modelRequestedHandoff)) {
+      out = appendHandoffOffer(out, {
+        message: userMessage,
+        locale,
+        reason: handoffReason ?? "model",
+        serviceName: out.recommendations[0]?.name ?? null,
+      });
+    }
+    out = { ...out, deepLinks: dedupeDeepLinks(out.deepLinks) };
+    return reply.notice ? { ...out, notice: reply.notice } : out;
   }
 
   function ruleReply(): ConciergeReply {
@@ -420,6 +489,7 @@ export async function generateConciergeReply(
       searchDeepLinks,
       engineSuggestions,
       journeySummary,
+      serviceMatches: catalogMatches,
     });
   }
 
@@ -427,6 +497,42 @@ export async function generateConciergeReply(
   function degradedReply(details: Record<string, unknown>): Promise<ConciergeReply> {
     logLlmFailure(details);
     return finalizeReply({ ...ruleReply(), notice: "llm_unavailable" });
+  }
+
+  // Booking status: read-only, the session user's own cases only (same rule as
+  // /portal/cases). Guests get a sign-in link + handoff; nothing is looked up.
+  if (isBookingStatusQuestion(userMessage)) {
+    let statusReply: ConciergeReply | null;
+    try {
+      statusReply = await buildBookingStatusReply({
+        message: userMessage,
+        locale,
+        userId,
+        loadUserCases: async (id) =>
+          (await getCasesByUserId(id)).map((c) => ({
+            id: c.id,
+            caseNumber: c.caseNumber,
+            status: c.status,
+            updatedAt: c.updatedAt,
+            service: c.service ? { slug: c.service.slug, name: c.service.name } : null,
+          })),
+      });
+    } catch (error) {
+      // No message text or case data in the log.
+      console.error("[concierge] booking status lookup failed", {
+        error: error instanceof Error ? error.name : "unknown",
+      });
+      statusReply = bookingStatusUnavailableReply(userMessage, locale);
+    }
+    if (statusReply) {
+      return finalizeReply(statusReply);
+    }
+  }
+
+  // Guarantee demands and impersonation get fixed copy, with or without a model.
+  const safetyReply = buildSafetyReply(userMessage, locale, catalogMatches);
+  if (safetyReply) {
+    return finalizeReply(safetyReply);
   }
 
   const apiKey = isConciergeLlmConfigured() ? getConciergeLlmApiKey() : null;
@@ -441,6 +547,13 @@ export async function generateConciergeReply(
       shortDescription: s.shortDescription,
       href: bookingPathForSlug(s.slug),
     })),
+    // Full facts for the top matches only, to keep the prompt focused.
+    serviceFacts: formatServiceFactsForPrompt(
+      catalogMatches
+        .slice(0, 2)
+        .map((s) => getServiceFacts(s.slug, locale))
+        .filter((f): f is NonNullable<typeof f> => f != null)
+    ),
     allowedBookPaths: catalogMatches.map((s) => ({
       name: s.name,
       href: bookingPathForSlug(s.slug),
@@ -508,8 +621,23 @@ export async function generateConciergeReply(
     return degradedReply({ reason: "empty_completion" });
   }
 
-  const content = sanitizeConciergeContent(raw);
-  const reply = attachRecommendations(content || raw, userMessage, locale);
+  // The model names the service its answer is about, so the Book chip matches it.
+  const tagged = extractReplyTags(raw);
+  modelRequestedHandoff = tagged.handoff;
+  const content = sanitizeConciergeContent(tagged.text);
+  const chosenService =
+    tagged.serviceSlug && tagged.serviceSlug !== "none"
+      ? getServiceBySlug(tagged.serviceSlug, locale)
+      : null;
+  const reply: ConciergeReply = {
+    content: content || tagged.text,
+    recommendations: chosenService
+      ? [chosenService, ...catalogMatches.filter((s) => s.slug !== chosenService.slug)].slice(0, 3)
+      : tagged.serviceSlug === "none"
+        ? []
+        : catalogMatches,
+    mode: "llm",
+  };
   const deepLinks: ConciergeDeepLink[] = [
     ...searchDeepLinks,
     ...engineSuggestions

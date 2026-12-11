@@ -1,11 +1,17 @@
 import {
   getPopularRecommendations,
   getServiceBySlug,
-  searchCatalogServices,
+  matchCatalogServices,
 } from "@/lib/ai/recommend";
 import { detectConciergeIntent } from "@/lib/ai/intents";
 import { recommendTool } from "@/lib/ai/tools/recommend";
-import { escalateHumanTool, escalationDeepLinks } from "@/lib/ai/tools/escalate-human";
+import {
+  detectFactsFocus,
+  formatServiceFactsReply,
+  getServiceFacts,
+} from "@/lib/ai/service-knowledge";
+import { matchServiceIntents } from "@/lib/ai/service-intents";
+import { buildEscalationReply, detectHandoffReason } from "@/lib/ai/handoff";
 import {
   buildLifeEventRecommendationPath,
   type RecommendationSuggestion,
@@ -119,6 +125,8 @@ export type RuleReplyExtras = {
   engineSuggestions?: RecommendationSuggestion[];
   /** Optional journey summary (unused in pure rule path; reserved). */
   journeySummary?: string;
+  /** Services this turn is about, when the caller already matched them. */
+  serviceMatches?: ConciergeServiceRecommendation[];
 };
 
 /**
@@ -139,13 +147,15 @@ function orchestrationHintReply(
   if (!intent) return null;
 
   if (intent.kind === "escalate") {
-    const escalation = escalateHumanTool({ context: userMessage, locale });
-    return {
-      content: escalation.message,
-      recommendations: getPopularRecommendations(locale, 2),
-      deepLinks: [...escalationDeepLinks(escalation), ...searchDeepLinks],
-      mode: "rule",
-    };
+    // Keep the service the customer is talking about (not a popular list).
+    const related = matchCatalogServices(userMessage, locale, 2);
+    return buildEscalationReply({
+      message: userMessage,
+      locale,
+      reason: detectHandoffReason(userMessage),
+      serviceName: related[0]?.name ?? null,
+      base: { recommendations: related, deepLinks: searchDeepLinks, mode: "rule" },
+    });
   }
 
   if (intent.kind === "start_life_event") {
@@ -196,7 +206,15 @@ export function buildRuleBasedReply(
     return orchestrationHint;
   }
 
-  if (!text || GREETING_RE.test(text)) {
+  // A recognised service always wins over greeting / help / popular / cross-sell
+  // copy ("Hi, I need a visa", "can you help me find a condo?").
+  const matches = extras?.serviceMatches ?? matchCatalogServices(text, locale, 4);
+  // Fuzzy hits alone ("hello" ~ some service) must not override greeting/help copy.
+  const recognised =
+    matches.length > 0 &&
+    (matchServiceIntents(text).length > 0 || detectFactsFocus(text).size > 0);
+
+  if (!text || (GREETING_RE.test(text) && !recognised)) {
     const recommendations = getPopularRecommendations(locale, 4);
     return {
       content: copy.greeting,
@@ -206,7 +224,7 @@ export function buildRuleBasedReply(
     };
   }
 
-  if (HELP_RE.test(text)) {
+  if (!recognised && HELP_RE.test(text)) {
     return {
       content: copy.help,
       recommendations: getPopularRecommendations(locale, 3),
@@ -215,7 +233,7 @@ export function buildRuleBasedReply(
     };
   }
 
-  if (POPULAR_RE.test(text)) {
+  if (!recognised && POPULAR_RE.test(text)) {
     return {
       content: copy.popularIntro,
       recommendations: getPopularRecommendations(locale, 4),
@@ -224,7 +242,7 @@ export function buildRuleBasedReply(
     };
   }
 
-  if (BOOK_RE.test(text) && text.length < 40) {
+  if (!recognised && BOOK_RE.test(text) && text.length < 40) {
     return {
       content: copy.bookIntro,
       recommendations: getPopularRecommendations(locale, 4),
@@ -243,7 +261,11 @@ export function buildRuleBasedReply(
     ...searchDeepLinks,
   ];
 
-  if (engineServices.length > 0 && (MARKETPLACE_RE.test(text) || engineLinks.length > 0)) {
+  if (
+    !recognised &&
+    engineServices.length > 0 &&
+    (MARKETPLACE_RE.test(text) || engineLinks.length > 0)
+  ) {
     return {
       content: searchDeepLinks.length > 0 ? copy.marketplace : copy.crossSell,
       recommendations: dedupeRecommendations(engineServices),
@@ -252,7 +274,6 @@ export function buildRuleBasedReply(
     };
   }
 
-  const matches = searchCatalogServices(text, locale, 5);
   if (matches.length === 0 && engineServices.length === 0) {
     return {
       content: copy.none,
@@ -267,6 +288,18 @@ export function buildRuleBasedReply(
       ? [...engineServices, ...matches].slice(0, 5)
       : matches
   );
+
+  // Answer from the matched service's own published facts (documents, price,
+  // timeline) instead of a bare "tap Book" line.
+  const topFacts = matches[0] ? getServiceFacts(matches[0].slug, locale) : null;
+  if (topFacts) {
+    return {
+      content: formatServiceFactsReply(topFacts, locale, text),
+      recommendations: dedupeRecommendations([matches[0]!, ...merged]).slice(0, 4),
+      deepLinks: engineLinks.length > 0 ? engineLinks : searchDeepLinks,
+      mode: "rule",
+    };
+  }
 
   return {
     content: copy.found(merged.length),

@@ -8,6 +8,7 @@ import type {
   ConciergeLocale,
   ConciergeServiceRecommendation,
 } from "@/lib/ai/types";
+import { matchServiceIntents } from "@/lib/ai/service-intents";
 
 export type SearchableCatalogService = {
   slug: string;
@@ -95,6 +96,26 @@ export function searchCatalogServices(
 }
 
 const THAI_SCRIPT_RE = /[฀-๿]/;
+
+/**
+ * Concierge matcher: which services is this message about? Phrase intents first
+ * (reliable on full sentences, EN + TH), then fuzzy catalog search as a backup.
+ */
+export function matchCatalogServices(
+  message: string,
+  locale: ConciergeLocale,
+  limit = 4
+): ConciergeServiceRecommendation[] {
+  const out: ConciergeServiceRecommendation[] = [];
+  for (const { slug } of matchServiceIntents(message)) {
+    const svc = getServiceBySlug(slug, locale);
+    if (svc) out.push(svc);
+  }
+  if (out.length === 0 && message.trim()) {
+    out.push(...searchCatalogServices(message, locale, limit));
+  }
+  return out.slice(0, limit);
+}
 
 export function getPopularRecommendations(
   locale: ConciergeLocale,

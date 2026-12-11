@@ -134,10 +134,31 @@ describe("concierge language + model config", () => {
       allowedBookPaths: [],
       knownListingPaths: [],
     });
-    expect(prompt).toContain("Bangkok-based company");
+    expect(prompt).toContain("private Bangkok company");
     expect(prompt).toContain("same language as the customer's latest message");
     expect(prompt).toContain("do not answer the off-topic question");
     expect(prompt).toContain("- Driver's License — Thai license (/book/driver-license)");
+  });
+
+  it("system prompt carries SiamEZ safety rules and the 'not sure' handoff", () => {
+    for (const locale of ["en", "th"] as const) {
+      const prompt = buildConciergeSystemPrompt({
+        locale,
+        serviceFacts: "Driver's License: conversion 4,500 THB in Bangkok",
+        allowedBookPaths: [],
+        knownListingPaths: [],
+      });
+      expect(prompt).toContain("Driver's License: conversion 4,500 THB in Bangkok");
+      expect(prompt).toContain("/portal/cases");
+    }
+    const en = buildConciergeSystemPrompt({ locale: "en", allowedBookPaths: [], knownListingPaths: [] });
+    expect(en).toContain("not a government agency");
+    expect(en).toContain("Never guarantee");
+    expect(en).toContain("I'm not sure about that — let me connect you with our team");
+    expect(en).toContain("Never invent or estimate prices");
+    const th = buildConciergeSystemPrompt({ locale: "th", allowedBookPaths: [], knownListingPaths: [] });
+    expect(th).toContain("ไม่ใช่หน่วยงานราชการ");
+    expect(th).toContain("ห้ามรับประกัน");
   });
 });
 
@@ -186,7 +207,7 @@ describe("generateConciergeReply", () => {
     expect(reply.mode).toBe("llm");
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     const body = JSON.parse(String(init.body)) as { messages: { content: string }[] };
-    expect(body.messages[0]?.content).toContain("SiamEZ เป็นบริษัทในกรุงเทพฯ");
+    expect(body.messages[0]?.content).toContain("บริษัทเอกชนในกรุงเทพฯ");
   });
 
   it("logs and flags a degraded reply when the provider rejects the key", async () => {
