@@ -51,6 +51,8 @@ export async function GET(request: NextRequest, context: Ctx) {
     return ok({
       ...serialized,
       checklistProgress,
+      // The job description on its own (`notes` below keeps the first version's joined feed).
+      description: job.jobDescription ?? null,
       mediaUris: docs.map((d) => d.storageKey),
       notes:
         notes
