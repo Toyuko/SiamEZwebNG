@@ -6,9 +6,10 @@ const withNextIntl = createNextIntlPlugin();
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Email brand assets are read from disk when attaching CID images.
+  // Email brand assets are read from disk when attaching CID images; the invoice PDF reads
+  // its Thai font (src/lib/invoices/fonts) from disk too.
   outputFileTracingIncludes: {
-    "/*": ["./public/images/brand/**/*"],
+    "/*": ["./public/images/brand/**/*", "./src/lib/invoices/fonts/**/*"],
   },
   images: {
     // Vercel Image Optimization returns 402 (OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED)

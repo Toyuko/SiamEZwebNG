@@ -78,6 +78,82 @@ async function promptPayAmountQrDataUrl(promptPayId: string | null | undefined, 
   }
 }
 
+/**
+ * Thai text: jsPDF's built-in Helvetica has no Thai glyphs, so strings containing Thai are
+ * drawn with Noto Sans Thai (the site's Thai font, OFL-1.1, see fonts/OFL.txt). Everything
+ * else stays in Helvetica, so English-only invoices look as before. jsPDF does not shape
+ * text, so stacked marks (vowel + tone) sit at default positions: readable, not typeset.
+ */
+const THAI_TEXT = /[\u0E00-\u0E7F]/;
+const THAI_FONT = "NotoSansThai";
+const THAI_FONT_DIR = path.join(process.cwd(), "src", "lib", "invoices", "fonts");
+let thaiFontFiles: Promise<{ regular: string; bold: string } | null> | null = null;
+
+function loadThaiFontFiles() {
+  thaiFontFiles ??= Promise.all([
+    readFile(path.join(THAI_FONT_DIR, "NotoSansThai-Regular.ttf")),
+    readFile(path.join(THAI_FONT_DIR, "NotoSansThai-Bold.ttf")),
+  ])
+    .then(([regular, bold]) => ({ regular: regular.toString("base64"), bold: bold.toString("base64") }))
+    .catch((error: unknown) => {
+      console.error("[invoice-pdf] Thai font missing; Thai text will not render", error);
+      thaiFontFiles = null; // retry on the next render
+      return null;
+    });
+  return thaiFontFiles;
+}
+
+function containsThai(value: unknown): boolean {
+  if (typeof value === "string") return THAI_TEXT.test(value);
+  return Array.isArray(value) && value.some(containsThai);
+}
+
+/**
+ * Routes Thai strings in text() / splitTextToSize() to the Thai font. jsPDF embeds every
+ * registered font, so the font is registered only when the first Thai string appears:
+ * English-only invoices stay as small as before. Returns the registration function for
+ * the autoTable hook.
+ */
+function enableThaiText(doc: jsPDF, fonts: { regular: string; bold: string }) {
+  let registered = false;
+  const registerThaiFont = () => {
+    if (registered) return;
+    registered = true;
+    doc.addFileToVFS("NotoSansThai-Regular.ttf", fonts.regular);
+    doc.addFont("NotoSansThai-Regular.ttf", THAI_FONT, "normal");
+    doc.addFileToVFS("NotoSansThai-Bold.ttf", fonts.bold);
+    doc.addFont("NotoSansThai-Bold.ttf", THAI_FONT, "bold");
+  };
+
+  const inThaiFont = <T>(value: unknown, draw: () => T): T => {
+    if (!containsThai(value)) return draw();
+    registerThaiFont();
+    const { fontName, fontStyle } = doc.getFont();
+    doc.setFont(THAI_FONT, fontStyle === "bold" ? "bold" : "normal");
+    try {
+      return draw();
+    } finally {
+      doc.setFont(fontName, fontStyle);
+    }
+  };
+  const text = doc.text.bind(doc) as (...args: unknown[]) => jsPDF;
+  doc.text = ((...args: unknown[]) => inThaiFont(args[0], () => text(...args))) as unknown as typeof doc.text;
+  const split = doc.splitTextToSize.bind(doc) as (...args: unknown[]) => string[];
+  doc.splitTextToSize = ((...args: unknown[]) => inThaiFont(args[0], () => split(...args))) as unknown as typeof doc.splitTextToSize;
+  return registerThaiFont;
+}
+
+/** autoTable measures and draws cells itself: give Thai cells the Thai font (if loaded). */
+function thaiCellFont(registerThaiFont: (() => void) | null) {
+  return {
+    didParseCell: (data: { cell: { text: string[]; styles: { font: string } } }) => {
+      if (!registerThaiFont || !containsThai(data.cell.text)) return;
+      registerThaiFont();
+      data.cell.styles.font = THAI_FONT;
+    },
+  };
+}
+
 async function readWiseQrDataUrl() {
   return readPngDataUrl([
     path.join(process.cwd(), "public", "images", "payment", "wise-qr.png"),
@@ -121,14 +197,16 @@ export async function renderInvoicePdf(id: string): Promise<{
   const depositDueFirst =
     approvedPaid === 0 && inv.depositAmount != null && inv.depositAmount > 0 && inv.depositAmount < inv.amount;
   const amountDueNow = inv.status === "paid" ? 0 : depositDueFirst ? inv.depositAmount! : Math.max(0, inv.amount - approvedPaid);
-  const [staticThaiQrDataUrl, wiseQrDataUrl, promptPayQrDataUrl] = await Promise.all([
+  const [staticThaiQrDataUrl, wiseQrDataUrl, promptPayQrDataUrl, thaiFontData] = await Promise.all([
     readThaiQrDataUrl(paymentSettings.qrImagePath),
     readWiseQrDataUrl(),
     promptPayAmountQrDataUrl(paymentSettings.promptPayId, amountDueNow),
+    loadThaiFontFiles(),
   ]);
   const thaiQrDataUrl = promptPayQrDataUrl ?? staticThaiQrDataUrl;
 
   const doc = new jsPDF();
+  const thaiCells = thaiCellFont(thaiFontData ? enableThaiText(doc, thaiFontData) : null);
   const margin = 16;
   const pageW = doc.internal.pageSize.getWidth();
   let y = margin;
@@ -265,6 +343,7 @@ export async function renderInvoicePdf(id: string): Promise<{
       ]];
 
   autoTable(doc, {
+    ...thaiCells,
     startY: y,
     head: [["Quantity", "Description", "Unit Price", "Total"]],
     body,
@@ -382,6 +461,7 @@ export async function renderInvoicePdf(id: string): Promise<{
     .join("\n");
 
   autoTable(doc, {
+    ...thaiCells,
     startY: p2y,
     theme: "grid",
     styles: { fontSize: 10, cellPadding: 2.3, lineWidth: 0.1, lineColor: [220, 220, 220] },
