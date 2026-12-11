@@ -24,14 +24,20 @@ function base64UrlDecode(input: string) {
   return Buffer.from(input, "base64url").toString("utf8");
 }
 
-export async function createApiJwtForUser(user: { id: string; email: string; role: string }) {
+/** Default lifetime for bearer tokens (customer app and legacy clients): 7 days. */
+export const API_JWT_DEFAULT_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+export async function createApiJwtForUser(
+  user: { id: string; email: string; role: string },
+  options: { ttlSeconds?: number } = {}
+) {
   const now = Math.floor(Date.now() / 1000);
   const payload: JwtPayload = {
     sub: user.id,
     email: user.email,
     role: user.role,
     iat: now,
-    exp: now + 60 * 60 * 24 * 7,
+    exp: now + (options.ttlSeconds ?? API_JWT_DEFAULT_TTL_SECONDS),
   };
 
   const header = { alg: "HS256", typ: "JWT" };

@@ -78,6 +78,7 @@ model User {
   workflowStepApprovals WorkflowStepRun[] @relation("WorkflowStepApprover")
   listingEnquiries    ListingEnquiry[]
   savedSearches       SavedSearch[]
+  staffRefreshTokens  StaffRefreshToken[]
   featureFlagsUpdated FeatureFlag[] @relation("FeatureFlagUpdater")
   quotes              Quote[]            @relation("QuoteCustomer")
   quotesAdjusted      Quote[]            @relation("QuoteAdjustedBy")
@@ -929,6 +930,10 @@ model Invoice {
    * remaining balance; `amount` stays the full total. Null = pay full amount.
    */
   depositAmount    Int?                 @map("deposit_amount")
+  /// Discount in satang, already subtracted from `amount`. 0 = none.
+  discountAmount   Int                  @default(0) @map("discount_amount")
+  /// Thai VAT (7%) in satang, already included in `amount`. 0 = no VAT.
+  vatAmount        Int                  @default(0) @map("vat_amount")
   currency         String               @default("THB")
   status           InvoiceStatus        @default(draft)
   kind             InvoiceKind          @default(full)
@@ -3592,4 +3597,20 @@ model LicenceUploadEvent {
   @@index([requestId, createdAt])
   @@index([applicationId, createdAt])
   @@map("licence_upload_events")
+}
+
+/// Rotating refresh tokens for the SiamEZ Staff mobile app (/api/staff/v1/auth/*).
+/// Only a SHA-256 hash of the token is stored. Each refresh revokes the old row.
+model StaffRefreshToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("staff_refresh_tokens")
 }

@@ -3,10 +3,18 @@ import type { CalendarJobRecord, ManualCalendarEvent } from "@/lib/calendar/sche
 import type { JobIntakeView } from "@/data-access/job-intake";
 import type { PaymentSettings } from "@/lib/payment-settings";
 import { toAppAppointmentStatus, toAppInvoiceStatus } from "./status";
+import { satangToThb } from "./money";
 
-function satangToThb(satang: number | null | undefined): number {
-  return Math.round((satang ?? 0) / 100);
-}
+export { satangToThb, thbToSatang } from "./money";
+
+type StoredLineItemJson = {
+  id?: unknown;
+  description?: unknown;
+  quantity?: unknown;
+  unitAmountSatang?: unknown;
+  unitAmount?: unknown;
+  lineTotalSatang?: unknown;
+};
 
 export function serializeCalendarJob(job: CalendarJobRecord) {
   return {
@@ -88,9 +96,16 @@ export function serializeJob(job: JobIntakeView) {
     mediaUris: [] as string[],
     invoiceId: job.invoiceId,
     invoiceNumber: job.invoiceNumber,
+    invoiceStatus: job.invoiceStatus,
     totalThb: satangToThb(job.totalSatang),
     depositThb: satangToThb(job.depositSatang),
+    paidThb: satangToThb(job.paidSatang),
+    outstandingThb: satangToThb(job.outstandingSatang),
     documents: job.documents,
+    customerId: job.customer?.id ?? null,
+    timeTbd: job.scheduleTimeTbd,
+    province: job.province ?? null,
+    leadSourceDetail: job.leadSourceDetail ?? null,
   };
 }
 
@@ -98,10 +113,15 @@ export function serializeInvoice(row: {
   id: string;
   invoiceNumber: string | null;
   caseId: string;
+  userId: string | null;
   amount: number;
   depositAmount: number | null;
+  discountAmount: number;
+  vatAmount: number;
   status: InvoiceStatus;
   dueDate: Date | null;
+  sentAt: Date | null;
+  paidAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   lineItems: unknown;
@@ -118,13 +138,20 @@ export function serializeInvoice(row: {
   const clientName = row.case?.user?.name ?? row.case?.guestName ?? "Client";
   const clientPhone = row.case?.user?.phone ?? row.case?.guestPhone ?? undefined;
   const clientEmail = row.case?.user?.email ?? row.case?.guestEmail ?? undefined;
-  const rawItems = Array.isArray(row.lineItems) ? row.lineItems : [];
-  const lineItems = rawItems.map((item: any, idx: number) => ({
-    id: String(item.id ?? `li-${idx}`),
-    description: String(item.description ?? "Service"),
-    quantity: Number(item.quantity ?? 1),
-    unitAmountThb: satangToThb(Number(item.unitAmountSatang ?? item.unitAmount ?? 0)),
-  }));
+  const rawItems = (Array.isArray(row.lineItems) ? row.lineItems : []) as StoredLineItemJson[];
+  const lineItems = rawItems.map((item, idx) => {
+    const quantity = Number(item.quantity ?? 1);
+    const unitAmountSatang = Number(item.unitAmountSatang ?? item.unitAmount ?? 0);
+    return {
+      id: String(item.id ?? `li-${idx}`),
+      description: String(item.description ?? "Service"),
+      quantity,
+      unitAmountThb: satangToThb(unitAmountSatang),
+      lineTotalThb: satangToThb(Number(item.lineTotalSatang ?? Math.round(quantity * unitAmountSatang))),
+    };
+  });
+  // Subtotal before discount and VAT: amount = subtotal − discount + VAT.
+  const subtotalSatang = row.amount + row.discountAmount - row.vatAmount;
 
   const methods: string[] = [];
   if (row.paymentMethod === "qr") methods.push("promptpay");
@@ -145,11 +172,20 @@ export function serializeInvoice(row: {
               id: "li-total",
               description: "Services",
               quantity: 1,
-              unitAmountThb: satangToThb(row.amount),
+              unitAmountThb: satangToThb(subtotalSatang),
+              lineTotalThb: satangToThb(subtotalSatang),
             },
           ],
-    discountThb: 0,
-    depositThb: satangToThb(row.depositAmount),
+    customerId: row.userId,
+    subtotalThb: satangToThb(subtotalSatang),
+    discountThb: satangToThb(row.discountAmount),
+    vatEnabled: row.vatAmount > 0,
+    vatThb: satangToThb(row.vatAmount),
+    totalThb: satangToThb(row.amount),
+    depositThb: row.depositAmount == null ? null : satangToThb(row.depositAmount),
+    dueDate: row.dueDate?.toISOString() ?? null,
+    sentAt: row.sentAt?.toISOString() ?? null,
+    paidAt: row.paidAt?.toISOString() ?? null,
     status: toAppInvoiceStatus(row.status, row.dueDate),
     invoiceStatus: row.status,
     paymentMethods: methods,
@@ -224,8 +260,4 @@ function inferServiceCategory(serviceName: string): string {
   if (n.includes("marriage") || n.includes("visa") || n.includes("police") || n.includes("concierge"))
     return "marriage_visa";
   return "other";
-}
-
-export function thbToSatang(thb: number): number {
-  return Math.round(thb * 100);
 }

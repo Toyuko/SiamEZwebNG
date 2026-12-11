@@ -8,6 +8,8 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { invoiceDocumentTitle, invoiceTotalLabel } from "@/lib/invoices/status";
 import { displayInvoiceNumber } from "@/lib/jobs/intake";
+import { generatePromptPayQRPayload } from "@/lib/payments/qr";
+import QRCode from "qrcode";
 
 function formatMoney(satang: number, currency: string) {
   return new Intl.NumberFormat("en-TH", {
@@ -57,6 +59,25 @@ async function readThaiQrDataUrl(configured: string | null) {
   ]);
 }
 
+/**
+ * PromptPay QR with the amount filled in, so the customer's banking app pre-fills it.
+ * Returns null (caller falls back to the static Thai QR image) when no PromptPay ID is
+ * configured or nothing is due.
+ */
+async function promptPayAmountQrDataUrl(promptPayId: string | null | undefined, amountSatang: number) {
+  const id = promptPayId?.trim();
+  if (!id || amountSatang <= 0) return null;
+  try {
+    return await QRCode.toDataURL(generatePromptPayQRPayload(amountSatang, undefined, id), {
+      margin: 1,
+      width: 512,
+    });
+  } catch (error) {
+    console.error("[invoice-pdf] PromptPay QR failed; using static QR image", error);
+    return null;
+  }
+}
+
 async function readWiseQrDataUrl() {
   return readPngDataUrl([
     path.join(process.cwd(), "public", "images", "payment", "wise-qr.png"),
@@ -94,10 +115,18 @@ export async function renderInvoicePdf(id: string): Promise<{
   const dueDate = inv.dueDate ? formatDate(inv.dueDate) : "-";
   const invoiceRef = displayInvoiceNumber(inv);
   const paymentSettings = await getPaymentSettings();
-  const [thaiQrDataUrl, wiseQrDataUrl] = await Promise.all([
+  const approvedPaid = (inv.payments ?? [])
+    .filter((payment) => payment.status === "approved")
+    .reduce((sum, payment) => sum + payment.amount, 0);
+  const depositDueFirst =
+    approvedPaid === 0 && inv.depositAmount != null && inv.depositAmount > 0 && inv.depositAmount < inv.amount;
+  const amountDueNow = inv.status === "paid" ? 0 : depositDueFirst ? inv.depositAmount! : Math.max(0, inv.amount - approvedPaid);
+  const [staticThaiQrDataUrl, wiseQrDataUrl, promptPayQrDataUrl] = await Promise.all([
     readThaiQrDataUrl(paymentSettings.qrImagePath),
     readWiseQrDataUrl(),
+    promptPayAmountQrDataUrl(paymentSettings.promptPayId, amountDueNow),
   ]);
+  const thaiQrDataUrl = promptPayQrDataUrl ?? staticThaiQrDataUrl;
 
   const doc = new jsPDF();
   const margin = 16;
@@ -254,14 +283,24 @@ export async function renderInvoicePdf(id: string): Promise<{
   type DocWithTable = typeof doc & { lastAutoTable?: { finalY: number } };
   const finalY = (doc as DocWithTable).lastAutoTable?.finalY ?? y + 40;
 
+  // amount = subtotal − discount + VAT; older invoices have discount = VAT = 0.
   const subtotalText = formatMoney(inv.amount, inv.currency);
+  const preTaxSubtotal = inv.amount + inv.discountAmount - inv.vatAmount;
   doc.setFontSize(10);
   doc.text("SUBTOTAL", pageW - margin - 50, finalY + 8);
-  doc.text(subtotalText, pageW - margin, finalY + 8, { align: "right" });
+  doc.text(formatMoney(preTaxSubtotal, inv.currency), pageW - margin, finalY + 8, { align: "right" });
   let yTotals = finalY + 14;
-  const collected = (inv.payments ?? [])
-    .filter((payment) => payment.status === "approved")
-    .reduce((sum, payment) => sum + payment.amount, 0);
+  if (inv.discountAmount > 0) {
+    doc.text("DISCOUNT", pageW - margin - 50, yTotals);
+    doc.text(`-${formatMoney(inv.discountAmount, inv.currency)}`, pageW - margin, yTotals, { align: "right" });
+    yTotals += 6;
+  }
+  if (inv.vatAmount > 0) {
+    doc.text("VAT 7%", pageW - margin - 50, yTotals);
+    doc.text(formatMoney(inv.vatAmount, inv.currency), pageW - margin, yTotals, { align: "right" });
+    yTotals += 6;
+  }
+  const collected = approvedPaid;
   const intakeInvoice = Boolean(
     inv.case.leadSource || inv.case.jobDescription || inv.case.otherServiceName || inv.case.scheduledAt
   );
@@ -316,7 +355,12 @@ export async function renderInvoicePdf(id: string): Promise<{
     if (thaiQrDataUrl) doc.text("Thai QR Payment", margin, p2y);
     if (wiseQrDataUrl) doc.text("Wise", thaiQrDataUrl ? margin + 90 : margin, p2y);
     p2y += 3;
-    if (thaiQrDataUrl) {
+    if (promptPayQrDataUrl) {
+      doc.addImage(promptPayQrDataUrl, "PNG", margin, p2y, 62, 62);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(`PromptPay ${formatMoney(amountDueNow, inv.currency)}`, margin, p2y + 68);
+    } else if (thaiQrDataUrl) {
       doc.addImage(thaiQrDataUrl, "PNG", margin, p2y, 62, 84);
     }
     if (wiseQrDataUrl) {

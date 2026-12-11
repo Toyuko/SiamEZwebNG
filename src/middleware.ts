@@ -28,6 +28,13 @@ const PROTECTED_API_PREFIXES = [
   "/api/staff",
 ];
 
+const PUBLIC_STAFF_AUTH_PATHS = new Set([
+  "/api/staff/v1/auth/login",
+  "/api/staff/v1/auth/refresh",
+  "/api/staff/v1/auth/logout",
+  "/api/staff/auth/login",
+]);
+
 function b64UrlToBytes(input: string) {
   const base64 = input.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
@@ -92,9 +99,9 @@ export default async function middleware(request: NextRequest) {
 
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
 
-  // Staff mobile login must stay public (Bearer issued by this route).
-  const isPublicStaffAuth =
-    pathname === "/api/staff/v1/auth/login" || pathname === "/api/staff/auth/login";
+  // Staff mobile auth must stay public: login issues the Bearer, and refresh/logout
+  // run when the access token has expired (they authenticate with the refresh token).
+  const isPublicStaffAuth = PUBLIC_STAFF_AUTH_PATHS.has(pathname);
 
   if (
     !isPublicStaffAuth &&

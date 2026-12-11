@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { loadCalendarLookups } from "@/data-access/company-calendar";
 import { prisma } from "@/lib/db";
 import { ok, withStaffApi } from "@/lib/staff-api/http";
+import { satangToThb } from "@/lib/staff-api/money";
+import { getServiceCatalogEntry } from "@/config/service-catalog";
 
 export async function GET(request: NextRequest) {
   return withStaffApi(request, async () => {
@@ -29,12 +31,13 @@ export async function GET(request: NextRequest) {
         role: "staff" as const,
       })),
       freelancers: lookups.freelancers,
+      // DB names are English only; Thai comes from the site catalog (same as the public site).
       services: services.map((s) => ({
         id: s.id,
         nameEn: s.name,
-        nameTh: s.name,
+        nameTh: getServiceCatalogEntry(s.slug)?.name.th ?? s.name,
         slug: s.slug,
-        defaultPriceThb: Math.round((s.priceAmount ?? 0) / 100),
+        defaultPriceThb: satangToThb(s.priceAmount),
         currency: s.priceCurrency ?? "THB",
         type: s.type,
       })),

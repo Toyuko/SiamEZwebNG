@@ -1,8 +1,9 @@
-import type { CaseStatus, InvoiceStatus } from "@prisma/client";
+import { CaseStatus, type InvoiceStatus } from "@prisma/client";
+import { StaffValidationError } from "@/lib/staff-api/schemas";
 
 /** Mobile UI statuses (simplified field palette). */
 export type AppAppointmentStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
-export type AppInvoiceStatus = "draft" | "sent" | "paid";
+export type AppInvoiceStatus = "draft" | "sent" | "paid" | "overdue";
 
 const SCHEDULED: CaseStatus[] = [
   "new",
@@ -28,33 +29,31 @@ export function toAppAppointmentStatus(status: CaseStatus): AppAppointmentStatus
   return "scheduled";
 }
 
-/** Map a mobile status toggle to a concrete CaseStatus for transitions. */
+const CASE_STATUSES = new Set<string>(Object.values(CaseStatus));
+
+/**
+ * Maps a mobile status (or a raw CaseStatus) to a CaseStatus. Unknown values throw a
+ * validation error instead of reaching the database.
+ */
 export function fromAppAppointmentStatus(status: string): CaseStatus {
   const normalized = status.trim().toLowerCase();
-  if (normalized === "in_progress") return "in_progress";
-  if (normalized === "completed") return "completed";
-  if (normalized === "cancelled") return "cancelled";
-  if (normalized === "scheduled" || normalized === "confirmed") return "confirmed";
-  // Allow raw CaseStatus passthrough from advanced clients
-  return normalized as CaseStatus;
+  if (normalized === "scheduled") return "confirmed";
+  if (CASE_STATUSES.has(normalized)) return normalized as CaseStatus;
+  throw new StaffValidationError("Unknown status", { status: "Unknown status" });
 }
 
-export function toAppInvoiceStatus(status: InvoiceStatus, dueDate?: Date | null): AppInvoiceStatus {
+/** "overdue" is derived: sent (unpaid) with a due date before now. */
+export function toAppInvoiceStatus(
+  status: InvoiceStatus,
+  dueDate?: Date | null,
+  now: Date = new Date(),
+): AppInvoiceStatus {
   if (status === "paid") return "paid";
-  if (status === "draft") return "draft";
-  // unpaid / pending_verification / rejected → "sent" for mobile filters
-  if (status === "unpaid" || status === "pending_verification") return "sent";
-  if (status === "rejected") return "draft";
-  void dueDate;
+  if (status === "draft" || status === "rejected") return "draft";
+  // A customer slip is waiting for staff review: not overdue while that is pending.
+  if (status === "pending_verification") return "sent";
+  if (dueDate && dueDate.getTime() < now.getTime()) return "overdue";
   return "sent";
-}
-
-export function fromAppInvoiceStatus(status: string): InvoiceStatus {
-  const normalized = status.trim().toLowerCase();
-  if (normalized === "paid") return "paid";
-  if (normalized === "draft") return "draft";
-  if (normalized === "sent" || normalized === "unpaid") return "unpaid";
-  return normalized as InvoiceStatus;
 }
 
 export { SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED };

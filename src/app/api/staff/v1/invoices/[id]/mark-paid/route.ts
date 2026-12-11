@@ -1,36 +1,24 @@
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/db";
 import { settleManualInvoicePayment } from "@/lib/payments/manual";
 import { ok, fail, withStaffApi } from "@/lib/staff-api/http";
 import { serializeInvoice } from "@/lib/staff-api/serializers";
+import { markPaidSchema, parseBody } from "@/lib/staff-api/schemas";
+import { loadStaffInvoice } from "@/lib/staff-api/invoices";
 
 type Ctx = { params: Promise<{ id: string }> };
 
+/** Records a manual payment for the outstanding amount (Payment row + receipt), like the admin. */
 export async function POST(request: NextRequest, context: Ctx) {
   return withStaffApi(request, async () => {
     const { id } = await context.params;
-    const body = await request.json().catch(() => ({}));
-    const method = body?.method === "wise" || body?.method === "qr" || body?.method === "cash"
-      ? body.method
-      : "bank";
+    const { method } = await parseBody(request, markPaidSchema);
 
     const result = await settleManualInvoicePayment({ invoiceId: id, method });
-    if (!result.success) return fail(result.error ?? "Unable to mark paid", 400);
+    if (!result.success) {
+      return fail(result.error ?? "Unable to mark paid", result.error === "Invoice not found" ? 404 : 409);
+    }
 
-    const row = await prisma.invoice.findUnique({
-      where: { id },
-      include: {
-        case: {
-          select: {
-            id: true,
-            guestName: true,
-            guestPhone: true,
-            guestEmail: true,
-            user: { select: { name: true, phone: true, email: true } },
-          },
-        },
-      },
-    });
+    const row = await loadStaffInvoice(id);
     if (!row) return fail("Invoice not found", 404);
     return ok({
       ...serializeInvoice(row),

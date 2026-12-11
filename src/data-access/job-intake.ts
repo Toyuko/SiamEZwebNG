@@ -4,6 +4,7 @@ import { isAdminAuthBypassEnabled } from "@/lib/auth/admin-bypass";
 import { isStaffRole } from "@/lib/auth/roles";
 import { sendJobIntakeNotices } from "@/lib/email/job-intake";
 import { nextCaseNumber } from "@/lib/utils";
+import { allocateInvoiceNumber } from "@/lib/invoices/numbering";
 import { assertEligibleSalesperson, planAttributionChange } from "@/lib/finance/sales";
 import { assertCaseStatusTransition } from "@/lib/domain/case-status";
 import {
@@ -19,11 +20,9 @@ import {
   copyStaffName,
   decideCustomer,
   displayInvoiceNumber,
-  formatSequentialInvoiceNumber,
   formatSequentialReceiptNumber,
   invoiceLineItems,
   invoiceStatusForDeposit,
-  nextInvoiceSequence,
   nextReceiptSequence,
   shouldIssueReceipt,
   parseDocumentsRequired,
@@ -166,19 +165,6 @@ function toJobView(row: JobRow) {
 
 async function loadJob(id: string): Promise<JobRow | null> {
   return prisma.case.findUnique({ where: { id }, include: jobInclude });
-}
-
-async function allocateInvoiceNumber(tx: Prisma.TransactionClient, now: Date): Promise<string> {
-  const year = Number(bangkokDateInputValue(now).slice(0, 4));
-  const rows = await tx.invoice.findMany({
-    where: { invoiceNumber: { startsWith: `INV-${year}-` } },
-    select: { invoiceNumber: true },
-  });
-  const sequence = nextInvoiceSequence(
-    rows.map((row) => row.invoiceNumber).filter((value): value is string => Boolean(value)),
-    year
-  );
-  return formatSequentialInvoiceNumber(year, sequence);
 }
 
 async function allocateReceiptNumber(tx: Prisma.TransactionClient, now: Date): Promise<string> {
