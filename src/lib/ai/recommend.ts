@@ -65,7 +65,7 @@ export function searchCatalogServices(
   }
 
   const fuse = new Fuse(catalog, FUSE_OPTIONS);
-  return fuse
+  const fuzzy = fuse
     .search(trimmed)
     .slice(0, limit)
     .map((r) => ({
@@ -74,7 +74,27 @@ export function searchCatalogServices(
       shortDescription: r.item.shortDescription,
       score: r.score,
     }));
+  if (fuzzy.length > 0) return fuzzy;
+
+  // Thai is written without spaces, so a full sentence like
+  // "ต้องใช้เอกสารอะไรบ้างในการทำใบขับขี่ไทย" never fuzzy-matches the keyword "ใบขับขี่".
+  // Fall back to finding Thai keywords/names inside the message.
+  if (!THAI_SCRIPT_RE.test(trimmed)) return [];
+  return catalog
+    .filter((s) =>
+      [s.name, ...s.keywords].some(
+        (term) => THAI_SCRIPT_RE.test(term) && term.length >= 2 && trimmed.includes(term)
+      )
+    )
+    .slice(0, limit)
+    .map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      shortDescription: s.shortDescription,
+    }));
 }
+
+const THAI_SCRIPT_RE = /[฀-๿]/;
 
 export function getPopularRecommendations(
   locale: ConciergeLocale,

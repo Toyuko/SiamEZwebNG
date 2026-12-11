@@ -1,10 +1,8 @@
 import { NextRequest } from "next/server";
-import { requestConciergeReply } from "@/lib/ai/actions";
 import {
-  isConciergeJourneyContext,
-  type ConciergeJourneyContext,
-} from "@/lib/ai/journey-context";
-import type { ConciergeLocale, ConciergeMessage } from "@/lib/ai/types";
+  generateConciergeReply,
+  parseConciergeRequest,
+} from "@/lib/ai/concierge-reply";
 import {
   apiBadRequest,
   apiOk,
@@ -29,33 +27,13 @@ export async function POST(request: NextRequest) {
   }
 
   return withOptionalBearerUser(request, async () => {
-    const body = (await request.json().catch(() => null)) as {
-      message?: string;
-      locale?: ConciergeLocale;
-      history?: Pick<ConciergeMessage, "role" | "content">[];
-      journey?: ConciergeJourneyContext | null;
-    } | null;
+    const body: unknown = await request.json().catch(() => null);
+    const parsed = parseConciergeRequest(body);
+    if (!parsed) {
+      return apiBadRequest("message is required (max 2000 characters)");
+    }
 
-    const message = typeof body?.message === "string" ? body.message.trim() : "";
-    if (!message) return apiBadRequest("message is required");
-
-    const locale: ConciergeLocale = body?.locale === "th" ? "th" : "en";
-    const history = Array.isArray(body?.history) ? body.history : [];
-    const journey =
-      body?.journey && isConciergeJourneyContext(body.journey)
-        ? body.journey
-        : null;
-
-    const reply = await requestConciergeReply({
-      locale,
-      userMessage: message,
-      messages: [
-        ...history,
-        { role: "user", content: message },
-      ],
-      journey,
-    });
-
+    const reply = await generateConciergeReply(parsed);
     return apiOk(serializeJson(reply));
   });
 }

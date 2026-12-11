@@ -39,6 +39,8 @@ type Props = {
   messages: ConciergeMessage[];
   isStreaming: boolean;
   llmEnabled: boolean;
+  /** Localized notice about the last reply (AI unavailable, rate limited, failed). */
+  notice?: string | null;
   labels: Labels;
   /** Match the FAB so the panel stays above a stacked button. */
   placement?: "default" | "stacked";
@@ -53,6 +55,7 @@ export function ConciergePanel({
   messages,
   isStreaming,
   llmEnabled,
+  notice = null,
   labels,
   placement = "default",
   onClose,
@@ -120,6 +123,18 @@ export function ConciergePanel({
             emptyLabel={labels.empty}
             openLinkLabel={labels.openLink}
           />
+
+          <p
+            role="status"
+            aria-live="polite"
+            className={cn(
+              notice
+                ? "mx-3 mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+                : "sr-only"
+            )}
+          >
+            {notice ?? ""}
+          </p>
 
           <ConciergeQuickActions
             locale={locale}
