@@ -2,6 +2,11 @@
   "framework": "nextjs",
   "buildCommand": "npm run vercel-build",
   "installCommand": "npm install",
+  "git": {
+    "deploymentEnabled": {
+      "claude/staff-api-hardening": false
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/jobs/auto-approve",
