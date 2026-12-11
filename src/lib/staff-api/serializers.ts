@@ -1,5 +1,5 @@
 import type { CaseStatus, InvoiceStatus } from "@prisma/client";
-import type { CalendarJobRecord } from "@/lib/calendar/schedule";
+import type { CalendarJobRecord, ManualCalendarEvent } from "@/lib/calendar/schedule";
 import type { JobIntakeView } from "@/data-access/job-intake";
 import type { PaymentSettings } from "@/lib/payment-settings";
 import { toAppAppointmentStatus, toAppInvoiceStatus } from "./status";
@@ -32,6 +32,36 @@ export function serializeCalendarJob(job: CalendarJobRecord) {
     totalThb: satangToThb(job.totalSatang),
     depositThb: satangToThb(job.depositSatang),
     documents: job.documents,
+    kind: "job" as const,
+  };
+}
+
+/** Manual admin calendar appointments (Event rows without a Case). */
+export function serializeManualEvent(event: ManualCalendarEvent) {
+  const serviceName = event.serviceName ?? event.otherServiceName ?? "Appointment";
+  return {
+    id: event.id,
+    caseNumber: `EVT-${event.id.slice(-6).toUpperCase()}`,
+    client: {
+      name: event.title,
+    },
+    serviceCategory: inferServiceCategory(serviceName),
+    serviceLabel: serviceName,
+    serviceId: event.serviceId,
+    scheduledAt: event.start,
+    location: event.location ?? event.province ?? "",
+    assignedStaffId: event.staffId ?? "",
+    assignedStaffName: event.staffName ?? "TBD",
+    status: "scheduled" as const,
+    caseStatus: "confirmed",
+    notes: event.description ?? undefined,
+    invoiceId: null,
+    invoiceNumber: null,
+    totalThb: 0,
+    depositThb: 0,
+    documents: [] as string[],
+    kind: "manual_event" as const,
+    allDay: event.allDay,
   };
 }
 
