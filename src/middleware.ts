@@ -20,7 +20,13 @@ function isAdminRoute(pathname: string): boolean {
 }
 
 const intlMiddleware = createMiddleware(routing);
-const PROTECTED_API_PREFIXES = ["/api/cases", "/api/invoices", "/api/documents", "/api/payments"];
+const PROTECTED_API_PREFIXES = [
+  "/api/cases",
+  "/api/invoices",
+  "/api/documents",
+  "/api/payments",
+  "/api/staff",
+];
 
 function b64UrlToBytes(input: string) {
   const base64 = input.replace(/-/g, "+").replace(/_/g, "/");
@@ -86,7 +92,14 @@ export default async function middleware(request: NextRequest) {
 
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
 
-  if (PROTECTED_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+  // Staff mobile login must stay public (Bearer issued by this route).
+  const isPublicStaffAuth =
+    pathname === "/api/staff/v1/auth/login" || pathname === "/api/staff/auth/login";
+
+  if (
+    !isPublicStaffAuth &&
+    PROTECTED_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  ) {
     const authHeader = request.headers.get("authorization");
     if (!authHeader?.startsWith("Bearer ")) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
