@@ -3,6 +3,7 @@
  */
 
 import { site } from "@/config/site";
+import { maskSensitiveNumbers } from "@/lib/ai/mask";
 import type { ConciergeDeepLink } from "@/lib/ai/types";
 
 export type EscalateHumanInput = {
@@ -41,7 +42,7 @@ function buildWhatsAppUrl(context?: string): string {
   const phone = site.phone.replace(/\D/g, "");
   const prefix =
     context?.trim() ?
-      `[SiamEZ Concierge] ${context.trim().slice(0, 500)}`
+      `[SiamEZ Concierge] ${maskSensitiveNumbers(context.trim()).slice(0, 500)}`
     : "Hi SiamEZ — I need help from the Concierge.";
   return `https://api.whatsapp.com/send/?phone=${phone}&text=${encodeURIComponent(prefix)}&type=phone_number&app_absent=0`;
 }
