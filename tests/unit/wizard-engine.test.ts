@@ -192,7 +192,7 @@ describe("wizard registry", () => {
     const coverage = assertAllServicesHaveWizardConfigs();
     expect(coverage.ok).toBe(true);
     expect(coverage.missing).toEqual([]);
-    expect(serviceSlugs).toHaveLength(13);
+    expect(serviceSlugs).toHaveLength(14);
 
     for (const slug of serviceSlugs) {
       expect(hasWizardEngine(slug)).toBe(true);

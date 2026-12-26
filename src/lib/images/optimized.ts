@@ -19,6 +19,7 @@ const POSTER_800_WEBP = new Set([
   "police-clearance",
   "private-driver-service",
   "real-estate-services",
+  "teacher-support",
   "translation-services",
   "transportation-services",
   "vehicle-registration",

@@ -11,6 +11,7 @@ import {
   Bus,
   User,
   PartyPopper,
+  GraduationCap,
   Building2,
   type LucideIcon,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const iconBySlug: Record<ServiceSlug, LucideIcon> = {
   "transportation-services": Bus,
   "private-driver-service": User,
   "event-planning-venue-services": PartyPopper,
+  "teacher-support": GraduationCap,
 };
 
 // Softer pastel colors matching the design - with dark mode variants
@@ -54,6 +56,7 @@ const iconColorBySlug: Record<ServiceSlug, { bg: string; text: string; shape: "c
   "transportation-services": { bg: "bg-cyan-100 dark:bg-cyan-900/30", text: "text-cyan-600 dark:text-cyan-400", shape: "circle" },
   "private-driver-service": { bg: "bg-green-100 dark:bg-green-900/30", text: "text-green-600 dark:text-green-400", shape: "circle" },
   "event-planning-venue-services": { bg: "bg-rose-100 dark:bg-rose-900/30", text: "text-rose-600 dark:text-rose-400", shape: "circle" },
+  "teacher-support": { bg: "bg-blue-100 dark:bg-blue-900/30", text: "text-blue-600 dark:text-blue-400", shape: "square" },
 };
 
 export interface ServiceItem {

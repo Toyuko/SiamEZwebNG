@@ -10,6 +10,7 @@ import {
   Bus,
   User,
   PartyPopper,
+  GraduationCap,
   Building2,
   type LucideIcon,
 } from "lucide-react";
@@ -27,6 +28,7 @@ export const serviceIconByName: Record<string, LucideIcon> = {
   Bus,
   User,
   PartyPopper,
+  GraduationCap,
   Building2,
   Taxi: Bus,
 };

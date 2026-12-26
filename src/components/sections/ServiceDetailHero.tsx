@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { ChevronRight } from "lucide-react";
 import { PublicImage } from "@/components/ui/public-image";
@@ -13,6 +14,8 @@ interface ServiceDetailHeroProps {
   showPremiumTag?: boolean;
   /** Optional pill above the title (e.g. regulatory readiness). */
   badge?: string;
+  /** Optional call-to-action buttons under the subtitle. */
+  actions?: ReactNode;
 }
 
 export function ServiceDetailHero({
@@ -23,6 +26,7 @@ export function ServiceDetailHero({
   imagePosition,
   showPremiumTag = false,
   badge,
+  actions,
 }: ServiceDetailHeroProps) {
   return (
     <>
@@ -102,6 +106,7 @@ export function ServiceDetailHero({
               <p className="mt-6 max-w-3xl text-lg leading-relaxed text-white/95 sm:text-xl">
                 {subtitle}
               </p>
+              {actions ? <div className="mt-8">{actions}</div> : null}
             </div>
           </div>
         </div>

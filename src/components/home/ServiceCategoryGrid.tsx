@@ -3,6 +3,7 @@ import {
   Building2,
   Car,
   ClipboardList,
+  GraduationCap,
   Heart,
   Languages,
   LayoutGrid,
@@ -25,6 +26,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Building2,
   Wrench,
   Search,
+  GraduationCap,
   LayoutGrid,
 };
 
