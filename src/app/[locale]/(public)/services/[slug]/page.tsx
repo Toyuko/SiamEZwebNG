@@ -14,6 +14,9 @@ import { DriverLicenseExtras } from "@/components/sections/DriverLicenseExtras";
 import { VehicleFinderCtas } from "@/components/sections/VehicleFinderCtas";
 import { buildDriverLicenseServiceContent } from "@/lib/driver-license-service";
 import { buildEventPlanningServiceContent } from "@/lib/event-planning-service";
+import { buildTeacherSupportServiceContent } from "@/lib/teacher-support-service";
+import { TeacherSupportSections } from "@/components/sections/TeacherSupportSections";
+import { TeacherSupportHeroActions } from "@/components/sections/TeacherSupportHeroActions";
 import { EventPlanningVenueSections } from "@/components/sections/EventPlanningVenueSections";
 import { RedDoorVenueGallery } from "@/components/sections/RedDoorVenueGallery";
 import { PublicImage } from "@/components/ui/public-image";
@@ -1005,7 +1008,7 @@ export default async function ServiceDetailPage({
     notFound();
   }
   
-  const [service, t, tCommon, tDriverLicense, tEventPlanning, tSeo, tNav] = await Promise.all([
+  const [service, t, tCommon, tDriverLicense, tEventPlanning, tTeacher, tSeo, tNav] = await Promise.all([
     getServiceBySlug(slug).catch(() => null),
     getTranslations("services"),
     getTranslations("common"),
@@ -1014,6 +1017,9 @@ export default async function ServiceDetailPage({
       : Promise.resolve(null),
     slug === "event-planning-venue-services"
       ? getTranslations({ locale, namespace: "eventPlanningVenuePage" })
+      : Promise.resolve(null),
+    slug === "teacher-support"
+      ? getTranslations({ locale, namespace: "teacherSupportPage" })
       : Promise.resolve(null),
     getTranslations("seo"),
     getTranslations("nav"),
@@ -1026,8 +1032,11 @@ export default async function ServiceDetailPage({
     ? buildEventPlanningServiceContent(tEventPlanning)
     : tDriverLicense
       ? buildDriverLicenseServiceContent(tDriverLicense)
-      : getServiceContent(slug);
-  const displayName = serviceDisplayNames[slug as ServiceSlug] || service?.name || slug;
+      : tTeacher
+        ? buildTeacherSupportServiceContent(tTeacher)
+        : getServiceContent(slug);
+  const displayName =
+    tTeacher?.("name") ?? (serviceDisplayNames[slug as ServiceSlug] || service?.name || slug);
   const poster = serviceThumbnailImages[slug as ServiceSlug];
 
   // Create fallback service object if database unavailable
@@ -1164,6 +1173,11 @@ export default async function ServiceDetailPage({
               ? tEventPlanning("heroBadge")
               : undefined
         }
+        actions={
+          tTeacher ? (
+            <TeacherSupportHeroActions bookLabel={tTeacher("heroBookCta")} lineLabel={tTeacher("lineCta")} />
+          ) : undefined
+        }
       />
 
       <div className="bg-white dark:bg-gray-900">
@@ -1211,6 +1225,7 @@ export default async function ServiceDetailPage({
                   </div>
                   {slug === "driver-license" ? <DriverLicenseExtras /> : null}
                   {slug === "car-motorbike-finder-selling-service" ? <VehicleFinderCtas /> : null}
+                  {tTeacher ? <TeacherSupportSections /> : null}
                   {slug === "event-planning-venue-services" ? (
                     <EventPlanningVenueSections locale={locale} />
                   ) : null}
@@ -1291,7 +1306,9 @@ export default async function ServiceDetailPage({
               }
               requirements={
                 <div className="space-y-6">
-                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Requirements</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                    {tTeacher?.("requirementsHeading") ?? "Requirements"}
+                  </h2>
                   <ul className="space-y-4">
                     {content.requirements.map((req, idx) => (
                       <li key={idx} className="flex items-start gap-3">
@@ -1304,7 +1321,9 @@ export default async function ServiceDetailPage({
               }
               process={
                 <div className="space-y-6">
-                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Process Steps</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                    {tTeacher?.("howItWorksTitle") ?? "Process Steps"}
+                  </h2>
                   <div className="space-y-6">
                     {content.processSteps.map((step, idx) => (
                       <div key={idx} className="flex gap-4">
@@ -1322,7 +1341,9 @@ export default async function ServiceDetailPage({
               }
               documents={
                 <div className="space-y-6">
-                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Required Documents</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                    {tTeacher?.("documentsHeading") ?? "Required Documents"}
+                  </h2>
                   <Card className="border-0 bg-gray-50 shadow-sm dark:bg-gray-800/50">
                     <CardContent className="p-6">
                       <div className="grid gap-8 sm:grid-cols-2">
@@ -1333,7 +1354,9 @@ export default async function ServiceDetailPage({
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                               </svg>
                             </div>
-                            <h3 className="font-semibold text-siam-blue dark:text-siam-blue-light">For the Foreigner</h3>
+                            <h3 className="font-semibold text-siam-blue dark:text-siam-blue-light">
+                              {tTeacher?.("documentsTeacherHeading") ?? "For the Foreigner"}
+                            </h3>
                           </div>
                           <ul className="space-y-3">
                             {content.documents.foreigner.map((doc, idx) => (
@@ -1352,7 +1375,9 @@ export default async function ServiceDetailPage({
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
                               </div>
-                              <h3 className="font-semibold text-siam-blue dark:text-siam-blue-light">For the Thai Partner</h3>
+                              <h3 className="font-semibold text-siam-blue dark:text-siam-blue-light">
+                                {tTeacher?.("documentsSchoolHeading") ?? "For the Thai Partner"}
+                              </h3>
                             </div>
                             <ul className="space-y-3">
                               {content.documents.thaiPartner.map((doc, idx) => (
@@ -1388,13 +1413,17 @@ export default async function ServiceDetailPage({
                   whereAvailable: tSeo("whereAvailable"),
                   related: tSeo("relatedServices"),
                   faq: tSeo("faqTitle"),
-                  conciergeTitle: tSeo("conciergeCtaTitle"),
-                  conciergeBody: tSeo("conciergeCtaBody"),
+                  conciergeTitle: tTeacher?.("finalCtaTitle") ?? tSeo("conciergeCtaTitle"),
+                  conciergeBody: tTeacher?.("finalCtaBody") ?? tSeo("conciergeCtaBody"),
                   conciergeButton: tSeo("conciergeCtaButton"),
                   bookRelated: t("bookThisService"),
-                  lineCta: `LINE ${site.line}`,
+                  lineCta: tTeacher?.("lineCta") ?? `LINE ${site.line}`,
                 }}
               />
+            ) : null}
+
+            {tTeacher ? (
+              <p className="mt-8 text-sm text-gray-600 dark:text-gray-400">{tTeacher("disclaimer")}</p>
             ) : null}
           </div>
 
@@ -1420,7 +1449,9 @@ export default async function ServiceDetailPage({
                           ? t("policeClearanceHelpBlurb")
                           : slug === "car-motorbike-finder-selling-service"
                             ? t("vehicleFinderHelpBlurb")
-                            : t("defaultHelpBlurb")
+                            : tTeacher
+                              ? tTeacher("helpBlurb")
+                              : t("defaultHelpBlurb")
               }
             />
           </div>

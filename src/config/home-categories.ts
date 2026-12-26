@@ -97,6 +97,14 @@ export const homeCategoryTiles: HomeCategoryTile[] = [
     slug: "car-motorbike-finder-selling-service",
   },
   {
+    id: "teacher-support",
+    labelKey: "teacherSupport",
+    icon: "GraduationCap",
+    color: "#0F766E",
+    href: "/services/teacher-support",
+    slug: "teacher-support",
+  },
+  {
     id: "more",
     labelKey: "more",
     icon: "LayoutGrid",

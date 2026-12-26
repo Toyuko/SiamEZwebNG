@@ -14,6 +14,7 @@ import { vehicleRegistrationWizard } from "./vehicle-registration";
 import { driverLicenseWizard } from "./driver-license";
 import { carMotorbikeFinderWizard } from "./car-motorbike-finder-selling-service";
 import { realEstateServicesWizard } from "./real-estate-services";
+import { teacherSupportWizard } from "./teacher-support";
 
 export type {
   WizardConfig,
@@ -38,6 +39,7 @@ const WIZARD_REGISTRY: Record<ServiceSlug, WizardConfig> = {
   "driver-license": driverLicenseWizard,
   "car-motorbike-finder-selling-service": carMotorbikeFinderWizard,
   "real-estate-services": realEstateServicesWizard,
+  "teacher-support": teacherSupportWizard,
 };
 
 export function getWizardConfig(serviceSlug: string): WizardConfig | null {
@@ -75,4 +77,5 @@ export {
   driverLicenseWizard,
   carMotorbikeFinderWizard,
   realEstateServicesWizard,
+  teacherSupportWizard,
 };

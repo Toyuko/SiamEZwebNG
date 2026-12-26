@@ -84,6 +84,10 @@ export const serviceSearchMeta: Record<ServiceSlug, ServiceSearchMeta> = {
     categoryKey: "eventsLifestyle",
     keywords: ["event", "wedding venue", "party", "planning", "red door", "venue", "จัดงาน"],
   },
+  "teacher-support": {
+    categoryKey: "immigrationLegal",
+    keywords: ["teacher", "teaching", "school", "degree", "legalization", "teaching permit", "teacher license", "work permit", "tefl", "toeic", "ielts", "ครูต่างชาติ", "ใบอนุญาตประกอบวิชาชีพครู"],
+  },
 };
 
 const defaultMeta: ServiceSearchMeta = {

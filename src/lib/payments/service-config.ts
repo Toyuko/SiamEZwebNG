@@ -46,6 +46,7 @@ export const SERVICE_PAYMENT_DEFAULTS: Record<string, ServicePaymentConfig> = {
   "vehicle-registration": config("NORMAL_EXPOSURE"),
   "marriage-registration": config("NORMAL_EXPOSURE"),
   "visa-services": config("NORMAL_EXPOSURE"),
+  "teacher-support": config("NORMAL_EXPOSURE"),
   "transportation-services": config("NORMAL_EXPOSURE"),
   "private-driver-service": config("NORMAL_EXPOSURE"),
   "construction-handyman": config("HIGH_EXPOSURE", {

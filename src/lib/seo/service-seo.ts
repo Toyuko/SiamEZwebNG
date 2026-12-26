@@ -739,6 +739,85 @@ export const serviceSeoBySlug: Record<ServiceSlug, ServiceSeo> = {
       },
     ],
   },
+  "teacher-support": {
+    slug: "teacher-support",
+    title: {
+      en: "Teacher Support in Thailand for Foreign Teachers",
+      th: "บริการช่วยเหลือครูต่างชาติในประเทศไทย"
+    },
+    description: {
+      en: "Support for foreign teachers and schools in Thailand: document checks, degree legalization, permit and visa paperwork, TEFL enrollment and exam preparation.",
+      th: "SiamEZ ช่วยครูต่างชาติและโรงเรียนในไทย ตรวจเอกสาร แปลและรับรองปริญญาบัตร เตรียมเอกสารขออนุญาตสอน วีซ่า ใบอนุญาตทำงาน สมัครเรียน TEFL และเตรียมสอบ TOEIC, IELTS"
+    },
+    h1: {
+      en: "Teacher Support by SiamEZ",
+      th: "บริการช่วยเหลือครูต่างชาติ โดย SiamEZ"
+    },
+    audience: {
+      en: "Foreign teachers who want to work in Thailand, and schools hiring them.",
+      th: "ครูต่างชาติที่ต้องการทำงานในประเทศไทย และโรงเรียนที่ต้องการจ้างครูต่างชาติ"
+    },
+    areaServed: {
+      en: "Start online from anywhere in Thailand. Our office is in Bang Na, Bangkok.",
+      th: "เริ่มต้นออนไลน์ได้จากทุกที่ในประเทศไทย สำนักงานของเราอยู่ที่บางนา กรุงเทพฯ"
+    },
+    relatedSlugs: [
+      "visa-services",
+      "translation-services",
+      "police-clearance"
+    ],
+    relatedPaths: [
+      {
+        href: "/contact",
+        label: {
+          en: "Ask about your situation",
+          th: "สอบถามกรณีของคุณ"
+        }
+      }
+    ],
+    faqs: [
+      {
+        question: {
+          en: "Can SiamEZ provide a degree or certificate?",
+          th: "SiamEZ ออกปริญญาบัตรหรือใบรับรองให้ได้หรือไม่?"
+        },
+        answer: {
+          en: "No. We only work with genuine documents. We can help you enroll in a course or prepare for an official exam.",
+          th: "ไม่ได้ เราทำงานกับเอกสารจริงเท่านั้น แต่เราช่วยสมัครเรียนหลักสูตรหรือเตรียมตัวสอบกับศูนย์สอบทางการได้"
+        }
+      },
+      {
+        question: {
+          en: "Do you guarantee approval?",
+          th: "รับประกันว่าจะได้รับอนุมัติหรือไม่?"
+        },
+        answer: {
+          en: "No. The relevant authority makes the decision.",
+          th: "ไม่รับประกัน การพิจารณาอนุมัติเป็นอำนาจของหน่วยงานที่เกี่ยวข้อง"
+        }
+      },
+      {
+        question: {
+          en: "Who applies for a temporary teaching permit?",
+          th: "ใครเป็นผู้ยื่นขอหนังสืออนุญาตให้สอนชั่วคราว?"
+        },
+        answer: {
+          en: "The school submits the request. We help prepare the paperwork.",
+          th: "โรงเรียนเป็นผู้ยื่นคำขอ ส่วนเราช่วยเตรียมเอกสารให้"
+        }
+      },
+      {
+        question: {
+          en: "What if I don't have a degree?",
+          th: "หากไม่มีปริญญา ควรทำอย่างไร?"
+        },
+        answer: {
+          en: "Your options may be more limited. Contact us before you spend money on courses or documents.",
+          th: "ทางเลือกของคุณอาจมีจำกัดกว่า แนะนำให้ติดต่อเราก่อนเสียค่าใช้จ่ายไปกับหลักสูตรหรือเอกสารต่าง ๆ"
+        }
+      }
+    ]
+  },
 };
 
 export function getServiceSeo(slug: string, locale: string): {

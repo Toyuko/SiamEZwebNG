@@ -103,6 +103,7 @@ const QUOTE_BASED_PUBLIC_SLUGS = new Set([
   VEHICLE_FINDER_SLUG,
   "driver-license",
   "vehicle-registration",
+  "teacher-support",
 ]);
 
 export function publicPriceAmountForSlug(slug: string, priceAmount: number | null): number | null {

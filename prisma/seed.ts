@@ -175,6 +175,16 @@ const services = [
     type: "quote" as const,
     sortOrder: 13,
   },
+  {
+    slug: "teacher-support",
+    name: "Teacher Support",
+    shortDescription:
+      "Document checks, degree legalization, and permit, visa, and work permit paperwork for foreign teachers and the schools hiring them.",
+    description:
+      "Support for foreign teachers who want to work in Thailand and for the schools hiring them. We work with genuine documents only.",
+    type: "quote" as const,
+    sortOrder: 14,
+  },
 ];
 
 async function main() {

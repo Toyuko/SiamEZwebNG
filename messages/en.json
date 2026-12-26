@@ -496,6 +496,7 @@
       "realEstate": "Real Estate",
       "construction": "Construction & Renovation",
       "vehicleFinder": "Vehicle Finding & Selling",
+      "teacherSupport": "Teacher Support",
       "more": "More Services"
     },
     "trustBar": {
@@ -1050,6 +1051,100 @@
     "legacyWizardIntro": "The same step-by-step experience is also available as",
     "legacyWizardLinkText": "the original Thai license booking page",
     "legacyWizardOutro": "— packages and add-ons match what you see here."
+  },
+  "teacherSupportPage": {
+    "name": "Teacher Support",
+    "heroBookCta": "Book a Service",
+    "lineCta": "Chat on LINE",
+    "subtitle": "Start teaching in Thailand the right way. Real documents, real support.",
+    "overview": "SiamEZ helps foreign teachers who want to work in Thailand, and the schools hiring them. We check the documents you have, tell you what is missing, and help prepare the paperwork. We work with genuine documents only.",
+    "features": [
+      {
+        "icon": "file-check",
+        "title": "Document Check",
+        "description": "We review your documents and tell you what is missing."
+      },
+      {
+        "icon": "graduation-cap",
+        "title": "Degree Legalization",
+        "description": "Translation and legalization support for your genuine degree."
+      },
+      {
+        "icon": "badge-check",
+        "title": "Teaching Permit & License",
+        "description": "Paperwork support, working with your school."
+      },
+      {
+        "icon": "plane",
+        "title": "Visa & Work Permit",
+        "description": "Paperwork preparation and school coordination."
+      },
+      {
+        "icon": "book-open",
+        "title": "TEFL Courses",
+        "description": "Enrollment in a course that you complete yourself."
+      },
+      {
+        "icon": "pencil",
+        "title": "TOEIC & IELTS",
+        "description": "Preparation and booking for the official exam, which you take yourself."
+      },
+      {
+        "icon": "briefcase",
+        "title": "Job Placement",
+        "description": "Connecting qualified teachers with schools."
+      }
+    ],
+    "howItWorksTitle": "How it works",
+    "processSteps": [
+      {
+        "title": "Message us",
+        "description": "Tell us about your situation on LINE, by phone or email, or book online."
+      },
+      {
+        "title": "Document check",
+        "description": "We review the documents you have and tell you what is missing."
+      },
+      {
+        "title": "Receive your plan and full quote",
+        "description": "You see the next steps, our service fee and any outside costs before you decide."
+      },
+      {
+        "title": "We help with the paperwork",
+        "description": "We help prepare your documents and coordinate with your school."
+      }
+    ],
+    "schoolsTitle": "For schools",
+    "schoolsBody": "Hiring a foreign teacher? We can help you find qualified teachers and prepare the paperwork your school needs to submit.",
+    "schoolsCta": "Contact us about hiring",
+    "pricingTitle": "Pricing",
+    "pricingBody": "Your quote shows the SiamEZ service fee and any outside costs, such as government, translation, course or exam fees, separately.",
+    "requirementsHeading": "What to know before you start",
+    "requirements": [
+      "All documents must be genuine. We cannot help with altered or false documents.",
+      "Requirements depend on your situation. We confirm your list after the document check.",
+      "Teaching permit requests are submitted by the school, so you need a school that is willing to do this.",
+      "You complete courses and take official exams yourself."
+    ],
+    "documentsHeading": "Documents for your document check",
+    "documentsTeacherHeading": "For the teacher",
+    "documentsSchoolHeading": "For the school",
+    "documentsForeigner": [
+      "Passport",
+      "Degree certificate and transcript, if you have them",
+      "Current visa or entry stamp, if you are in Thailand",
+      "TEFL, TOEIC or IELTS certificates, if you already have them",
+      "Job offer or contract, if you have one"
+    ],
+    "documentsSchool": [
+      "School name and contact person",
+      "Position, subject and planned start date"
+    ],
+    "processingTime": "Confirmed after document review",
+    "helpBlurb": "Ask about your documents, permits or hiring a teacher before you book.",
+    "finalCtaTitle": "Ready to start?",
+    "finalCtaBody": "Book a service or message us on LINE. Not sure what you need? Ask us first.",
+    "disclaimer": "SiamEZ offers professional assistance and consultancy services as an independent company. We are not connected to or endorsed by the Thai government."
   },
   "eventPlanningVenuePage": {
     "metaDescription": "Event planning and exclusive venue hire in Bangkok. SiamEZ × The Red Door Bkk: corporate events, private celebrations and VIP tables in a speakeasy setting.",

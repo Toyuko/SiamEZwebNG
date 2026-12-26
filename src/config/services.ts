@@ -16,6 +16,7 @@ export const serviceSlugs = [
   "transportation-services",
   "private-driver-service",
   "event-planning-venue-services",
+  "teacher-support",
 ] as const;
 
 export type ServiceSlug = (typeof serviceSlugs)[number];
@@ -34,6 +35,7 @@ export const serviceDisplayNames: Record<ServiceSlug, string> = {
   "transportation-services": "Transportation Services",
   "private-driver-service": "Private Driver Service",
   "event-planning-venue-services": "Event Planning and Venue Services",
+  "teacher-support": "Teacher Support",
 };
 
 /** Short descriptions for services (siam-ez.com); used when DB has no data */
@@ -64,6 +66,8 @@ export const serviceShortDescriptions: Record<ServiceSlug, string> = {
     "Professional private drivers for daily use, business trips, or special occasions with flexible packages",
   "event-planning-venue-services":
     "Event planning and venue services in partnership with The Red Door Bkk",
+  "teacher-support":
+    "Document checks, degree legalization, and permit, visa, and work permit paperwork for foreign teachers and the schools hiring them",
 };
 
 /** Icons per service for homepage/services grid (lucide names) */
@@ -81,6 +85,7 @@ export const serviceIcons: Record<ServiceSlug, string> = {
   "transportation-services": "Taxi",
   "private-driver-service": "User",
   "event-planning-venue-services": "PartyPopper",
+  "teacher-support": "GraduationCap",
 };
 
 /** Thumbnail images for service cards on public pages */
@@ -99,6 +104,7 @@ export const serviceThumbnailImages: Record<ServiceSlug, string> = {
   "transportation-services": "/images/services/transportation-services-poster.png",
   "private-driver-service": "/images/services/private-driver-service-poster.png",
   "event-planning-venue-services": "/images/services/event-planning-venue-services-poster.png",
+  "teacher-support": "/images/services/teacher-support-poster.png",
 };
 
 /**
@@ -111,4 +117,5 @@ export const serviceThumbnailObjectPosition: Partial<Record<ServiceSlug, string>
   "car-motorbike-finder-selling-service": "center 16%",
   "private-driver-service": "center 22%",
   "event-planning-venue-services": "18% 78%",
+  "teacher-support": "center 38%",
 };
