@@ -16,6 +16,7 @@ import type {
   ConciergeServiceRecommendation,
 } from "@/lib/ai/types";
 import type { RecommendationSuggestion } from "@/lib/recommendations";
+import { isHandoffLink } from "@/lib/ai/handoff";
 
 const COPY = {
   en: {
@@ -116,7 +117,8 @@ function buildNextActionsBlock(
     for (const svc of services.slice(0, 2)) {
       actions.push(`→ ${svc.name}`);
     }
-    for (const link of (links ?? []).slice(0, 2)) {
+    // WhatsApp/LINE already show as buttons; don't repeat them as text.
+    for (const link of (links ?? []).filter((l) => !isHandoffLink(l)).slice(0, 2)) {
       actions.push(`→ ${link.label}`);
     }
   }

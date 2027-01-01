@@ -5,10 +5,7 @@ import * as workflowsDA from "@/data-access/workflows";
 import { syncLinkedGoalsFromLifeEvent } from "@/data-access/goals";
 import { getSession } from "@/lib/auth";
 import type { ConciergeIntent } from "@/lib/ai/intents";
-import {
-  escalateHumanTool,
-  escalationDeepLinks,
-} from "@/lib/ai/tools/escalate-human";
+import { buildEscalationReply, detectHandoffReason } from "@/lib/ai/handoff";
 import type { ConciergeLocale, ConciergeReply } from "@/lib/ai/types";
 import { buildLifeEventRecommendationPath } from "@/lib/recommendations";
 
@@ -61,13 +58,13 @@ export async function applyConciergeOrchestration(input: {
   const copy = COPY[locale] ?? COPY.en;
 
   if (intent.kind === "escalate") {
-    const escalation = escalateHumanTool({ context: userMessage, locale });
-    return {
-      content: escalation.message,
-      recommendations: baseReply.recommendations,
-      deepLinks: [...escalationDeepLinks(escalation), ...(baseReply.deepLinks ?? [])],
-      mode: baseReply.mode,
-    };
+    return buildEscalationReply({
+      message: userMessage,
+      locale,
+      reason: detectHandoffReason(userMessage),
+      serviceName: baseReply.recommendations[0]?.name ?? null,
+      base: baseReply,
+    });
   }
 
   const session = await getSession();

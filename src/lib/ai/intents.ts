@@ -2,6 +2,8 @@
  * Pure intent detection for Concierge orchestration (life events, workflows, escalation).
  */
 
+import { detectHandoffReason, isFullEscalation } from "@/lib/ai/handoff";
+
 export type ConciergeIntent =
   | { kind: "escalate" }
   | { kind: "start_life_event"; lifeEventKey: string }
@@ -38,7 +40,8 @@ export function detectConciergeIntent(message: string): ConciergeIntent | null {
   const text = message.trim();
   if (!text) return null;
 
-  if (ESCALATE_RE.test(text)) {
+  // Explicit requests and upset customers go straight to a person.
+  if (ESCALATE_RE.test(text) || isFullEscalation(detectHandoffReason(text))) {
     return { kind: "escalate" };
   }
 

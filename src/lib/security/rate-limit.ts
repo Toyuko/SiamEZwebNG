@@ -45,10 +45,18 @@ export function __rateLimitBucketCount(): number {
 
 /** Best-effort client key from request headers / IP. */
 export function clientKeyFromRequest(request: Request, prefix: string): string {
-  const forwarded = request.headers.get("x-forwarded-for");
+  return clientKeyFromHeaders(request.headers, prefix);
+}
+
+/** Same as clientKeyFromRequest, for server actions (`await headers()`). */
+export function clientKeyFromHeaders(
+  headers: Pick<Headers, "get">,
+  prefix: string
+): string {
+  const forwarded = headers.get("x-forwarded-for");
   const ip =
     forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
+    headers.get("x-real-ip") ||
     "unknown";
   return `${prefix}:${ip}`;
 }

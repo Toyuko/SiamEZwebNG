@@ -50,7 +50,7 @@ export function AiConciergeShell({
     clearHistory,
   } = useConciergeSession({ locale });
 
-  const { sendMessage, isStreaming } = useConciergeChat({
+  const { sendMessage, isStreaming, notice } = useConciergeChat({
     locale,
     messages,
     appendMessage,
@@ -146,6 +146,7 @@ export function AiConciergeShell({
         messages={messages}
         isStreaming={isStreaming}
         llmEnabled={llmEnabled}
+        notice={notice ? t(`notices.${notice}`) : null}
         placement={fabPlacement}
         labels={{
           title: labels.title,

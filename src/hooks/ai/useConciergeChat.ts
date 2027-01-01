@@ -9,7 +9,11 @@ import {
 } from "@/lib/ai/chat";
 import type { ConciergeJourneyContext } from "@/lib/ai/journey-context";
 import { mockTokenStream } from "@/lib/ai/stream";
-import type { ConciergeLocale, ConciergeMessage } from "@/lib/ai/types";
+import type {
+  ConciergeLocale,
+  ConciergeMessage,
+  ConciergeNotice,
+} from "@/lib/ai/types";
 import { trackEvent } from "@/lib/analytics";
 
 export type UseConciergeChatOptions = {
@@ -24,6 +28,9 @@ export type UseConciergeChatOptions = {
   onJourneyUpdate?: (journey: ConciergeJourneyContext) => void;
 };
 
+/** Customer-facing notice for the last reply; `failed` = server could not be reached. */
+export type ConciergeChatNotice = ConciergeNotice | "failed";
+
 export function useConciergeChat({
   locale,
   messages,
@@ -34,7 +41,7 @@ export function useConciergeChat({
   onJourneyUpdate,
 }: UseConciergeChatOptions) {
   const [isStreaming, setIsStreaming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ConciergeChatNotice | null>(null);
   const abortRef = useRef(0);
 
   const sendMessage = useCallback(
@@ -46,7 +53,7 @@ export function useConciergeChat({
         trackEvent("ai_concierge_lead", { locale });
       }
 
-      setError(null);
+      setNotice(null);
       const generation = ++abortRef.current;
 
       const userMsg = createUserMessage(content);
@@ -61,10 +68,10 @@ export function useConciergeChat({
 
         if (preferLlm) {
           try {
-            const history = [...messages, userMsg].map((m) => ({
-              role: m.role,
-              content: m.content,
-            }));
+            // Prior turns only — the server appends `userMessage` itself.
+            const history = messages
+              .filter((m) => m.content.trim())
+              .map((m) => ({ role: m.role, content: m.content }));
             reply = await requestConciergeReply({
               locale,
               messages: history,
@@ -74,12 +81,16 @@ export function useConciergeChat({
             if (reply.journey) {
               onJourneyUpdate?.(reply.journey);
             }
-          } catch {
-            // keep local rule reply
+          } catch (e) {
+            // Server unreachable / action failed: keep the local catalog reply and
+            // tell the customer AI replies are unavailable for this turn.
+            console.error("[concierge] reply request failed", e);
+            if (generation === abortRef.current) setNotice("failed");
           }
         }
 
         if (generation !== abortRef.current) return;
+        if (reply.notice) setNotice(reply.notice);
 
         let streamed = "";
         for await (const chunk of mockTokenStream(reply.content, {
@@ -114,9 +125,8 @@ export function useConciergeChat({
         });
       } catch (e) {
         if (generation !== abortRef.current) return;
-        const message =
-          e instanceof Error ? e.message : "Concierge reply failed";
-        setError(message);
+        console.error("[concierge] rendering reply failed", e);
+        setNotice("failed");
         updateMessage(assistant.id, {
           content:
             locale === "th"
@@ -151,6 +161,6 @@ export function useConciergeChat({
     sendMessage,
     cancelStream,
     isStreaming,
-    error,
+    notice,
   };
 }
