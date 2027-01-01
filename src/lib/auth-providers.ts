@@ -4,8 +4,14 @@ export type AuthSocialProviders = {
   line: boolean;
 };
 
-/** Server-only: which OAuth providers have credentials configured. */
+/**
+ * Server-only: which OAuth providers to offer on login/register and mobile OAuth.
+ * Set AUTH_ENABLE_SOCIAL=true to show buttons again once credentials are ready.
+ */
 export function getConfiguredSocialProviders(): AuthSocialProviders {
+  if (process.env.AUTH_ENABLE_SOCIAL !== "true") {
+    return { google: false, facebook: false, line: false };
+  }
   const enableFacebook = process.env.AUTH_ENABLE_FACEBOOK === "true";
   return {
     google: Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET),
