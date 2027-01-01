@@ -27,7 +27,7 @@ Sidebar groups (`AdminSidebar.tsx`):
 | Route | Purpose |
 |-------|---------|
 | `/admin/clients` | Customer accounts |
-| `/admin/freelancers` | Freelancer verification |
+| `/admin/freelancers` | Freelancer accounts (sign-ups are auto-verified; staff can still reject) |
 | `/admin/staff` | Staff accounts |
 
 ### Catalog
@@ -71,7 +71,7 @@ Aggregates pending items across domains:
 |------|--------|
 | `payment` | Submitted payments |
 | `workflow_approval` | Steps awaiting staff approval |
-| `freelancer` | Pending verification profiles |
+| `freelancer` | Pending freelancer profiles |
 | `company` | Unverified companies |
 | `listing_enquiry` | New marketplace enquiries |
 

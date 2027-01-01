@@ -183,7 +183,7 @@ model FreelancerProfile {
   hourlyRate         Int?                         @map("hourly_rate")
   /// Structured service offerings: [{ title, description?, price? (satang), currency? }]
   services           Json                         @default("[]")
-  verificationStatus FreelancerVerificationStatus @default(pending) @map("verification_status")
+  verificationStatus FreelancerVerificationStatus @default(verified) @map("verification_status")
   isSpecialMember    Boolean                      @default(false) @map("is_special_member")
   averageRating      Float                        @default(0) @map("average_rating")
   totalReviews       Int                          @default(0) @map("total_reviews")

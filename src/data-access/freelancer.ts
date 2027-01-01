@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
+  DEFAULT_FREELANCER_VERIFICATION_STATUS,
   parseFreelancerServices,
   type FreelancerProfileUpdateInput,
   type FreelancerServiceOffering,
@@ -49,7 +50,7 @@ export async function getFreelancerProfileByUserId(userId: string) {
 export async function ensureFreelancerProfile(userId: string) {
   return prisma.freelancerProfile.upsert({
     where: { userId },
-    create: { userId },
+    create: { userId, verificationStatus: DEFAULT_FREELANCER_VERIFICATION_STATUS },
     update: {},
   });
 }
@@ -193,6 +194,7 @@ export async function upsertFreelancerPublicProfile(
         skills,
         hourlyRate: data.hourlyRate ?? null,
         services: servicesJson,
+        verificationStatus: DEFAULT_FREELANCER_VERIFICATION_STATUS,
       },
       update: {
         slug: data.slug,

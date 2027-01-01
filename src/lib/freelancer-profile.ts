@@ -34,6 +34,9 @@ export const freelancerProfileUpdateSchema = z.object({
 
 export type FreelancerProfileUpdateInput = z.infer<typeof freelancerProfileUpdateSchema>;
 
+/** New freelancer profiles are approved on signup. Staff can still reject later. */
+export const DEFAULT_FREELANCER_VERIFICATION_STATUS = "verified" as const;
+
 export function parseFreelancerServices(value: unknown): FreelancerServiceOffering[] {
   if (!Array.isArray(value)) return [];
   const out: FreelancerServiceOffering[] = [];
